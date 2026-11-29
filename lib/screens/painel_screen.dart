@@ -20,6 +20,7 @@ import 'funcionarios/funcionarios_screen.dart';
 import 'pacotes/pacotes_clientes_screen.dart';
 import 'pacotes/pacotes_screen.dart';
 import 'produtos/produtos_screen.dart';
+import 'produtos/estoque_screen.dart';
 import 'telas_basicas.dart';
 import 'vales/vales_screen.dart';
 
@@ -192,7 +193,7 @@ class PainelScreen extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const ProdutosScreen(),
+                            builder: (_) => EstoqueScreen(perfil: perfil),
                           ),
                         );
                       } else {
