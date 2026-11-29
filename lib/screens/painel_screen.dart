@@ -21,6 +21,7 @@ import 'funcionarios/funcionarios_screen.dart';
 import 'pacotes/pacotes_clientes_screen.dart';
 import 'pacotes/pacotes_screen.dart';
 import 'produtos/produtos_screen.dart';
+import 'relatorios/relatorios_screen.dart';
 import 'produtos/estoque_screen.dart';
 import 'telas_basicas.dart';
 import 'vales/vales_screen.dart';
@@ -250,7 +251,7 @@ class PainelScreen extends StatelessWidget {
                     ModuloCard(
                       titulo: 'Configurações',
                       icone: Icons.settings,
-                      onTap: () => abrirModulo(context, 'Configurações'),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RelatoriosScreen(perfil: perfil))),
                     ),
                 ],
               ),
