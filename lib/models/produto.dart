@@ -6,6 +6,7 @@ class Produto {
   final String categoria;
   final int precoVendaCentavos;
   final int estoqueQtd;
+  final int estoqueMinimo;
   final bool ativo;
 
   const Produto({
@@ -14,6 +15,7 @@ class Produto {
     required this.categoria,
     required this.precoVendaCentavos,
     required this.estoqueQtd,
+    required this.estoqueMinimo,
     required this.ativo,
   });
 
@@ -25,7 +27,11 @@ class Produto {
       categoria: (d['categoria'] ?? '').toString(),
       precoVendaCentavos: (d['precoVendaCentavos'] as num?)?.toInt() ?? 0,
       estoqueQtd: (d['estoqueQtd'] as num?)?.toInt() ?? 0,
+      estoqueMinimo: (d['estoqueMinimo'] as num?)?.toInt() ?? 0,
       ativo: d['ativo'] == true,
     );
   }
+
+  /// Estoque no mínimo ou abaixo (só vale se um mínimo foi definido).
+  bool get baixo => ativo && estoqueMinimo > 0 && estoqueQtd <= estoqueMinimo;
 }
