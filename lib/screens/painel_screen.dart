@@ -231,10 +231,15 @@ class PainelScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  ModuloCard(
+                                    ModuloCard(
                     titulo: 'Relatórios',
                     icone: Icons.bar_chart,
-                    onTap: () => abrirModulo(context, 'Relatórios'),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => RelatoriosScreen(perfil: perfil),
+                      ),
+                    ),
                   ),
                   if (perfil.permissaoTotal)
                     ModuloCard(
