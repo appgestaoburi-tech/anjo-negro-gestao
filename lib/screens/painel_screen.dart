@@ -6,6 +6,7 @@ import '../widgets/aniversariantes_card.dart';
 import '../widgets/cards_painel.dart';
 import '../widgets/cartao_autorizacoes.dart';
 import '../widgets/cartao_vales.dart';
+import '../widgets/cartao_agenda.dart';
 import '../widgets/cartao_estoque_baixo.dart';
 import '../widgets/indicador_comandas_abertas.dart';
 import '../widgets/indicador_entradas_dia.dart';
@@ -119,6 +120,8 @@ class PainelScreen extends StatelessWidget {
               ],
               const SizedBox(height: 14),
               const AniversariantesCard(),
+                          const SizedBox(height: 10),
+            CartaoAgenda(perfil: perfil),
               if (perfil.pode('ver_caixa')) 
               const CartaoPacotesCaixa(),
               const CartaoPacotesVencendo(),
