@@ -157,6 +157,7 @@ class _EstoqueScreenState extends State<EstoqueScreen> {
               }
             },
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'corrigir', child: Text('Corrigir quantidade')),
               PopupMenuItem(value: 'hist', child: Text('Histórico')),
               PopupMenuItem(value: 'minimo', child: Text('Estoque mínimo')),
             ],
