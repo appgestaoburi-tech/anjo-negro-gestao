@@ -8,6 +8,7 @@ import '../../utils/erros.dart';
 import 'historico_estoque_screen.dart';
 import 'movimentar_estoque_dialog.dart';
 import 'produtos_screen.dart';
+import '../../repositories/correcao_estoque.dart';
 
 class EstoqueScreen extends StatefulWidget {
   final PerfilUsuario perfil;
