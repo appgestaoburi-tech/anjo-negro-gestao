@@ -4,6 +4,7 @@ import '../models/perfil_usuario.dart';
 import '../services/perfil_service.dart';
 import 'login_screen.dart';
 import 'painel_screen.dart';
+import 'painel_barbeiro_screen.dart';
 import 'telas_basicas.dart';
 
 class InicialScreen extends StatelessWidget {
@@ -70,7 +71,9 @@ class _PerfilScreenState extends State<PerfilScreen> {
           );
         }
 
-        return PainelScreen(perfil: perfil);
+              return perfil.permissaoTotal || perfil.pode('ver_caixa')
+          ? PainelScreen(perfil: perfil)
+          : PainelBarbeiroScreen(perfil: perfil);
       },
     );
   }
