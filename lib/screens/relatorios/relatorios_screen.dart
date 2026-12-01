@@ -6,6 +6,7 @@ import '../../models/perfil_usuario.dart';
 import '../../utils/datas.dart';
 import '../../utils/dinheiro.dart';
 import '../../utils/relatorio_calculo.dart';
+import '../../widgets/secao_comissoes_periodo.dart';
 
 class RelatoriosScreen extends StatefulWidget {
   final PerfilUsuario perfil;
@@ -174,6 +175,11 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
           ]),
         _ranking('SERVIÇOS MAIS REALIZADOS', r.servicos),
         _ranking('PRODUTOS MAIS VENDIDOS', r.produtos),
+              SecaoComissoesPeriodo(
+        key: ValueKey('${_modo}_${diaIso(_ini)}'),
+        ini: diaIso(_ini),
+        fim: diaIso(_fim),
+      ),
         _ranking(
           'ATENDIMENTOS POR COLABORADOR',
           r.barbeiros,
