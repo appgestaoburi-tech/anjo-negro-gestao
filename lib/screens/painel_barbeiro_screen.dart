@@ -12,6 +12,7 @@ import 'catalogo/catalogo_screen.dart';
 import 'comandas/comandas_screen.dart';
 import 'comandas/nova_comanda.dart';
 import 'pacotes/pacotes_clientes_screen.dart';
+import 'relatorios/relatorio_barbeiro_screen.dart';
 import 'vales/vales_screen.dart';
 
 class PainelBarbeiroScreen extends StatelessWidget {
@@ -111,10 +112,18 @@ class PainelBarbeiroScreen extends StatelessWidget {
                         _abrir(context, const PacotesClientesScreen()),
                   ),
                   ModuloCard(
-                    titulo: 'Meus vales',
-                    icone: Icons.account_balance_wallet_outlined,
-                    onTap: () => _abrir(context, ValesScreen(perfil: perfil)),
+                  titulo: 'Meus vales',
+                  icone: Icons.account_balance_wallet_outlined,
+                  onTap: () => _abrir(context, ValesScreen(perfil: perfil)),
+                ),
+                ModuloCard(
+                  titulo: 'Meus relatórios',
+                  icone: Icons.bar_chart,
+                  onTap: () => _abrir(
+                    context,
+                    RelatorioBarbeiroScreen(perfil: perfil),
                   ),
+                ),
                 ],
               ),
               const SizedBox(height: 25),
