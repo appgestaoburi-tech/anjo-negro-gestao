@@ -6,6 +6,7 @@ import '../../repositories/cliente_repository.dart';
 import '../../repositories/comanda_repository.dart';
 import '../../utils/erros.dart';
 import 'comanda_screen.dart';
+import 'cadastro_rapido_cliente.dart';
 
 class _EscolhaCliente {
   final Cliente? cliente;
@@ -108,6 +109,16 @@ class _SeletorClienteState extends State<_SeletorCliente> {
               leading: const Icon(Icons.person_off_outlined, color: dourado),
               title: const Text('Atendimento sem cadastro'),
               onTap: () => Navigator.pop(context, const _EscolhaCliente(null)),
+            ),
+             ListTile(
+              leading: const Icon(Icons.person_add_alt_1, color: dourado),
+              title: const Text('Cadastrar novo cliente'),
+              onTap: () async {
+                final novo = await cadastrarClienteRapido(context);
+                if (novo != null && context.mounted) {
+                  Navigator.pop(context, _EscolhaCliente(novo));
+                }
+              },
             ),
             const Divider(height: 1),
             Expanded(
