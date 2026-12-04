@@ -5,8 +5,8 @@ import '../../models/perfil_usuario.dart';
 import '../../repositories/cliente_repository.dart';
 import '../../repositories/comanda_repository.dart';
 import '../../utils/erros.dart';
-import 'comanda_screen.dart';
 import 'cadastro_rapido_cliente.dart';
+import 'comanda_screen.dart';
 
 class _EscolhaCliente {
   final Cliente? cliente;
@@ -106,11 +106,6 @@ class _SeletorClienteState extends State<_SeletorCliente> {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.person_off_outlined, color: dourado),
-              title: const Text('Atendimento sem cadastro'),
-              onTap: () => Navigator.pop(context, const _EscolhaCliente(null)),
-            ),
-             ListTile(
               leading: const Icon(Icons.person_add_alt_1, color: dourado),
               title: const Text('Cadastrar novo cliente'),
               onTap: () async {
@@ -119,6 +114,11 @@ class _SeletorClienteState extends State<_SeletorCliente> {
                   Navigator.pop(context, _EscolhaCliente(novo));
                 }
               },
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_off_outlined, color: dourado),
+              title: const Text('Atendimento sem cadastro'),
+              onTap: () => Navigator.pop(context, const _EscolhaCliente(null)),
             ),
             const Divider(height: 1),
             Expanded(
