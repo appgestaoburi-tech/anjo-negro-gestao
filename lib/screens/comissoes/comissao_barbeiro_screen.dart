@@ -11,8 +11,10 @@ import '../../utils/desconto_vales.dart';
 import '../../utils/dinheiro.dart';
 import '../../utils/erros.dart';
 import '../../utils/periodo_comissao.dart';
+import 'cartoes_comissao.dart';
 import 'dialogo_pagar_comissao.dart';
 import 'itens_comissao.dart';
+import 'resumo_fechamento.dart';
 
 class ComissaoBarbeiroScreen extends StatefulWidget {
   final PerfilUsuario perfil;
@@ -153,95 +155,6 @@ class _ComissaoBarbeiroScreenState extends State<ComissaoBarbeiroScreen> {
     );
   }
 
-  Widget _linhaValor(String rotulo, String valor, {Color? cor}) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 3),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              rotulo,
-              style: const TextStyle(color: Colors.white54, fontSize: 13),
-            ),
-          ),
-          Text(
-            valor,
-            style: TextStyle(
-              color: cor ?? Colors.white70,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _cartaoAndamento(
-    DadosComissaoBarbeiro d,
-    ComissaoConfig cfg,
-    DateTime agora,
-    PlanoVales plano,
-  ) {
-    final inicio = inicioSemanaAtual(agora, cfg.diaInicio);
-    final fimSemana = DateTime(inicio.year, inicio.month, inicio.day + 6);
-    final proximo = DateTime(inicio.year, inicio.month, inicio.day + 7);
-
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cartao,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: bordaCartao),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'SEMANA EM ANDAMENTO',
-            style: TextStyle(
-              color: Colors.white70,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.5,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            Dinheiro.formatar(d.andamentoCentavos),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 22,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${formatarDia(inicio)} a ${formatarDia(fimSemana)} • '
-            '${d.andamentoQtd} comissão(ões). Será paga a partir de '
-            '${nomesDiasSemana[proximo.weekday].toLowerCase()}, '
-            '${formatarDia(proximo)}.',
-            style: const TextStyle(color: Colors.white54, fontSize: 12),
-          ),
-          if (plano.aposLimiteCentavos > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Vales pagos nesta semana: '
-                '${Dinheiro.formatar(plano.aposLimiteCentavos)} '
-                '(serão descontados no próximo pagamento).',
-                style: const TextStyle(
-                  color: Colors.orangeAccent,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _conteudo(
     DadosComissaoBarbeiro d,
     ComissaoConfig cfg,
@@ -303,17 +216,20 @@ class _ComissaoBarbeiroScreenState extends State<ComissaoBarbeiroScreen> {
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               const SizedBox(height: 6),
-              _linhaValor('Comissões', Dinheiro.formatar(d.creditosCentavos)),
+              LinhaValor(
+                rotulo: 'Comissões',
+                valor: Dinheiro.formatar(d.creditosCentavos),
+              ),
               if (d.estornosCentavos > 0)
-                _linhaValor(
-                  'Estornos de comanda',
-                  '− ${Dinheiro.formatar(d.estornosCentavos)}',
+                LinhaValor(
+                  rotulo: 'Estornos de comanda',
+                  valor: '− ${Dinheiro.formatar(d.estornosCentavos)}',
                   cor: Colors.redAccent,
                 ),
               if (plano.totalCentavos > 0 && comissao > 0)
-                _linhaValor(
-                  'Vales a descontar',
-                  '− ${Dinheiro.formatar(plano.totalCentavos)}',
+                LinhaValor(
+                  rotulo: 'Vales a descontar',
+                  valor: '− ${Dinheiro.formatar(plano.totalCentavos)}',
                   cor: Colors.orangeAccent,
                 ),
               if (cfg.semanal && nadaFechado)
@@ -376,7 +292,18 @@ class _ComissaoBarbeiroScreenState extends State<ComissaoBarbeiroScreen> {
             ],
           ),
         ),
-        if (cfg.semanal) _cartaoAndamento(d, cfg, agora, plano),
+        ResumoFechamento(
+          creditos: d.creditos,
+          estornos: d.estornos,
+          valesCentavos: plano.totalCentavos,
+        ),
+        if (cfg.semanal)
+          CartaoAndamentoComissao(
+            dados: d,
+            cfg: cfg,
+            agora: agora,
+            plano: plano,
+          ),
         _titulo(
           cfg.semanal ? 'COMISSÕES DAS SEMANAS FECHADAS' : 'COMISSÕES A RECEBER',
         ),
