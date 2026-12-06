@@ -247,6 +247,18 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
   }
 
   Widget _secaoComissoes() {
+                  const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const TesteImpressaoScreen(),
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(foregroundColor: dourado),
+                icon: const Icon(Icons.print),
+                label: const Text('TESTAR IMPRESSORA'),
+              ),
     final fim = _diaInicio == 1 ? 7 : _diaInicio - 1;
 
     return Column(
