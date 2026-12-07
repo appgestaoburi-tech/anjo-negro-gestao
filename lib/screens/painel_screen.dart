@@ -26,6 +26,7 @@ import 'relatorios/relatorios_screen.dart';
 import 'produtos/estoque_screen.dart';
 import 'telas_basicas.dart';
 import 'vales/vales_screen.dart';
+import 'configuracoes/configuracoes_screen.dart';
 
 class PainelScreen extends StatelessWidget {
   final PerfilUsuario perfil;
@@ -256,13 +257,16 @@ class PainelScreen extends StatelessWidget {
                       ),
                     ),
                   if (perfil.permissaoTotal)
-                    ModuloCard(
-                      titulo: 'Configurações',
-                      icone: Icons.settings,
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RelatoriosScreen(perfil: perfil))),
-                    ),
-                ],
-              ),
+  ModuloCard(
+    titulo: 'Configurações',
+    icone: Icons.settings,
+    onTap: () => Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ConfiguracoesScreen(),
+      ),
+    ),
+  ),
               const SizedBox(height: 25),
               const Center(
                 child: Text(
