@@ -7,6 +7,7 @@ import '../widgets/cards_painel.dart';
 import '../widgets/cartao_agenda.dart';
 import '../widgets/cartao_autorizacoes.dart';
 import '../widgets/cartao_estoque_baixo.dart';
+import '../widgets/cartao_solicitacoes_pendentes.dart';
 import '../widgets/cartao_vales.dart';
 import '../widgets/indicador_comandas_abertas.dart';
 import '../widgets/indicador_entradas_dia.dart';
@@ -76,6 +77,8 @@ class PainelScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               if (perfil.permissaoTotal) ...[
+                CartaoSolicitacoesPendentes(perfil: perfil),
+                const SizedBox(height: 10),
                 CartaoAutorizacoes(perfil: perfil),
                 const SizedBox(height: 10),
                 CartaoVales(perfil: perfil),

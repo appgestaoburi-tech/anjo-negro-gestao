@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import '../../config/tema.dart';
+import '../../models/agendamento.dart';
 import '../../models/cliente.dart';
 import '../../models/funcionario.dart';
 import '../../models/perfil_usuario.dart';
+import '../../models/servico.dart';
 import '../../repositories/cliente_repository.dart';
 import '../../repositories/funcionario_repository.dart';
 import '../../repositories/servico_repository.dart';
+import '../../utils/disponibilidade.dart';
 
 class NovoAgendamento {
   final Cliente cliente;
+  final String servicoId;
   final String servicoNome;
+  final int duracaoMinutos;
   final String barbeiroUid;
   final String barbeiroNome;
   final String hora;
@@ -17,7 +22,9 @@ class NovoAgendamento {
 
   const NovoAgendamento({
     required this.cliente,
+    required this.servicoId,
     required this.servicoNome,
+    required this.duracaoMinutos,
     required this.barbeiroUid,
     required this.barbeiroNome,
     required this.hora,
@@ -27,7 +34,7 @@ class NovoAgendamento {
 
 class DialogNovoAgendamento extends StatefulWidget {
   final PerfilUsuario perfil;
-  final Set<String> ocupados; // 'uid|HH:MM'
+  final List<Agendamento> ocupados; // pendentes e agendados do dia
   final String diaTexto;
 
   const DialogNovoAgendamento({
@@ -44,11 +51,11 @@ class DialogNovoAgendamento extends StatefulWidget {
 class _DialogNovoAgendamentoState extends State<DialogNovoAgendamento> {
   final _obs = TextEditingController();
   List<Cliente> _clientes = [];
-  List<String> _servicos = [];
+  List<Servico> _servicos = [];
   List<Funcionario> _barbeiros = [];
 
   Cliente? _cliente;
-  String? _servico;
+  Servico? _servico;
   String? _barbeiroUid;
   TimeOfDay? _hora;
   bool _carregando = true;
@@ -72,7 +79,8 @@ class _DialogNovoAgendamentoState extends State<DialogNovoAgendamento> {
     try {
       _clientes = await ClienteRepository().observar().first;
       final s = await ServicoRepository().observar().first;
-      _servicos = s.where((x) => x.ativo).map((x) => x.nome).toList()..sort();
+      _servicos = s.where((x) => x.ativo).toList()
+        ..sort((a, b) => a.nome.compareTo(b.nome));
 
       if (_admin) {
         final f = await FuncionarioRepository().observar().first;
@@ -120,8 +128,24 @@ class _DialogNovoAgendamentoState extends State<DialogNovoAgendamento> {
     }
 
     final hora = _formatar(_hora!);
-    if (widget.ocupados.contains('$_barbeiroUid|$hora')) {
-      setState(() => _erro = 'Este barbeiro já tem um horário às $hora.');
+    final inicio = minutosDeHora(hora)!;
+    final conflito = widget.ocupados.any(
+      (a) =>
+          a.barbeiroUid == _barbeiroUid &&
+          a.bloqueiaHorario &&
+          a.intervalo != null &&
+          intervalosSobrepoem(
+            inicio,
+            _servico!.duracaoMinutos,
+            a.intervalo!.inicioMinutos,
+            a.duracaoMinutos,
+          ),
+    );
+    if (conflito) {
+      setState(
+        () => _erro =
+            'Este barbeiro já tem um horário que se sobrepõe às $hora.',
+      );
       return;
     }
 
@@ -133,7 +157,9 @@ class _DialogNovoAgendamentoState extends State<DialogNovoAgendamento> {
       context,
       NovoAgendamento(
         cliente: _cliente!,
-        servicoNome: _servico!,
+        servicoId: _servico!.id,
+        servicoNome: _servico!.nome,
+        duracaoMinutos: _servico!.duracaoMinutos,
         barbeiroUid: _barbeiroUid!,
         barbeiroNome: nome,
         hora: hora,
@@ -188,13 +214,16 @@ class _DialogNovoAgendamentoState extends State<DialogNovoAgendamento> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
+                  DropdownButtonFormField<Servico>(
                     value: _servico,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Serviço'),
                     items: [
                       for (final s in _servicos)
-                        DropdownMenuItem(value: s, child: Text(s)),
+                        DropdownMenuItem(
+                          value: s,
+                          child: Text('${s.nome} • ${s.duracaoMinutos} min'),
+                        ),
                     ],
                     onChanged: (v) => setState(() {
                       _servico = v;

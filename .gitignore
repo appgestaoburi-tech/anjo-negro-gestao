@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase / landing page
+.firebase/
+functions/node_modules/
+functions/*.log

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../config/agenda_config.dart';
 
 class PixConfig {
   final String chave;
@@ -58,6 +59,9 @@ class ConfiguracaoRepository {
   DocumentReference<Map<String, dynamic>> get _comissoes =>
       _firestore.collection('configuracoes').doc('comissoes');
 
+  DocumentReference<Map<String, dynamic>> get _agenda =>
+      _firestore.collection('configuracoes').doc('agenda');
+
   // ---------------- Pix ----------------
 
   Stream<PixConfig?> observarPix() {
@@ -113,5 +117,19 @@ class ConfiguracaoRepository {
       'atualizadoPorUid': FirebaseAuth.instance.currentUser?.uid,
       'atualizadoEm': FieldValue.serverTimestamp(),
     });
+  }
+
+  // ---------------- Agenda / landing page ----------------
+  /// Expediente da landing page. Sem o documento `configuracoes/agenda`,
+  /// valem os padrões de [ConfiguracaoAgenda.padrao].
+  Stream<ConfiguracaoAgenda> observarAgenda() {
+    return _agenda.snapshots().map(
+          (d) => ConfiguracaoAgenda.doMapa(d.exists ? d.data() : null),
+        );
+  }
+
+  Future<ConfiguracaoAgenda> lerAgenda() async {
+    final d = await _agenda.get();
+    return ConfiguracaoAgenda.doMapa(d.exists ? d.data() : null);
   }
 }

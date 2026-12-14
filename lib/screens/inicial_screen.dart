@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../models/perfil_usuario.dart';
+import '../services/notificacoes_service.dart';
 import '../services/perfil_service.dart';
 import 'login_screen.dart';
 import 'painel_screen.dart';
@@ -44,6 +45,11 @@ class _PerfilScreenState extends State<PerfilScreen> {
   void initState() {
     super.initState();
     _perfil = PerfilService().carregar(widget.user.uid);
+    // Registra o push de solicitações pendentes (só para administradores).
+    _perfil.then(
+      (perfil) => NotificacoesService.instancia.inicializar(perfil),
+      onError: (_) {},
+    );
   }
 
   @override

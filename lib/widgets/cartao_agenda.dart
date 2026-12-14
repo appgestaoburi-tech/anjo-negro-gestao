@@ -32,7 +32,7 @@ class _CartaoAgendaState extends State<CartaoAgenda> {
             '${agora.hour.toString().padLeft(2, '0')}:${agora.minute.toString().padLeft(2, '0')}';
 
         final lista = (snapshot.data ?? [])
-            .where((a) => !a.cancelado)
+            .where((a) => !a.cancelado && !a.recusado)
             .toList()
           ..sort((a, b) => a.hora.compareTo(b.hora));
 

@@ -24,6 +24,7 @@ class _FormularioServicoDialogState extends State<FormularioServicoDialog> {
   final _nome = TextEditingController();
   final _preco = TextEditingController();
   final _descricao = TextEditingController();
+  final _duracao = TextEditingController(text: '30');
 
   String _categoria = categoriasServicos.first;
   bool _aPartir = false;
@@ -38,6 +39,7 @@ class _FormularioServicoDialogState extends State<FormularioServicoDialog> {
       _preco.text =
           '${s.precoCentavos ~/ 100},${(s.precoCentavos % 100).toString().padLeft(2, '0')}';
       _descricao.text = s.descricao;
+      _duracao.text = s.duracaoMinutos.toString();
       _aPartir = s.aPartir;
       if (categoriasServicos.contains(s.categoria)) {
         _categoria = s.categoria;
@@ -50,6 +52,7 @@ class _FormularioServicoDialogState extends State<FormularioServicoDialog> {
     _nome.dispose();
     _preco.dispose();
     _descricao.dispose();
+    _duracao.dispose();
     super.dispose();
   }
 
@@ -57,9 +60,19 @@ class _FormularioServicoDialogState extends State<FormularioServicoDialog> {
     final nome = _nome.text.trim();
     final centavos = Dinheiro.paraCentavos(_preco.text);
 
-    if (nome.isEmpty || centavos == null || centavos <= 0) {
+    final duracao = int.tryParse(_duracao.text.trim());
+    if (nome.isEmpty ||
+        centavos == null ||
+        centavos <= 0 ||
+        duracao == null ||
+        duracao < 5 ||
+        duracao > 480) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe o nome e um preço válido.')),
+        const SnackBar(
+          content: Text(
+            'Informe nome, preço válido e duração entre 5 e 480 minutos.',
+          ),
+        ),
       );
       return;
     }
@@ -75,6 +88,7 @@ class _FormularioServicoDialogState extends State<FormularioServicoDialog> {
           precoCentavos: centavos,
           aPartir: _aPartir,
           descricao: _descricao.text.trim(),
+          duracaoMinutos: duracao,
         );
       } else {
         await widget.repositorio.atualizar(
@@ -84,6 +98,7 @@ class _FormularioServicoDialogState extends State<FormularioServicoDialog> {
           precoCentavos: centavos,
           aPartir: _aPartir,
           descricao: _descricao.text.trim(),
+          duracaoMinutos: duracao,
         );
       }
       if (mounted) Navigator.pop(context, true);
@@ -149,6 +164,16 @@ class _FormularioServicoDialogState extends State<FormularioServicoDialog> {
               value: _aPartir,
               onChanged: (v) => setState(() => _aPartir = v),
             ),
+            TextField(
+              controller: _duracao,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Duração (minutos)',
+                helperText: 'Usada para calcular os horários livres.',
+                prefixIcon: Icon(Icons.schedule),
+              ),
+            ),
+            const SizedBox(height: 13),
             TextField(
               controller: _descricao,
               maxLines: 3,

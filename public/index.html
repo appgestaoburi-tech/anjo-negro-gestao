@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Solicite seu horário na Barbearia Anjo Negro: escolha o serviço, o barbeiro e o horário. Sem cadastro.">
+  <title>Barbearia Anjo Negro — Agendar horário</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="pagina">
+    <header class="cabecalho">
+      <h1 class="somente-leitor">Barbearia Anjo Negro</h1>
+      <img class="logo" src="logo.svg" alt="Barbearia Anjo Negro" width="720" height="300">
+      <p class="subtitulo">Escolha o serviço, o barbeiro e o horário. Sem cadastro: é só deixar seu nome e WhatsApp.</p>
+    </header>
+
+    <section id="carregando" class="cartao">
+      <p>Carregando serviços e barbeiros…</p>
+    </section>
+
+    <section id="erro-geral" class="cartao erro" hidden>
+      <p id="erro-geral-texto"></p>
+      <button type="button" id="tentar-novamente" class="botao-secundario">Tentar novamente</button>
+    </section>
+
+    <form id="formulario" class="cartao" hidden novalidate>
+      <div class="passo">
+        <h2><span>1</span> Serviço</h2>
+        <div id="servicos" class="opcoes" role="radiogroup" aria-label="Serviço"></div>
+      </div>
+
+      <div class="passo">
+        <h2><span>2</span> Barbeiro</h2>
+        <div id="barbeiros" class="opcoes" role="radiogroup" aria-label="Barbeiro"></div>
+      </div>
+
+      <div class="passo">
+        <h2><span>3</span> Dia e horário</h2>
+        <label class="campo">
+          <span>Dia</span>
+          <input type="date" id="dia" required>
+        </label>
+        <p id="horarios-aviso" class="aviso">Escolha o serviço, o barbeiro e o dia para ver os horários livres.</p>
+        <div id="horarios" class="horarios" role="radiogroup" aria-label="Horário"></div>
+      </div>
+
+      <div class="passo">
+        <h2><span>4</span> Seus dados</h2>
+        <label class="campo">
+          <span>Nome</span>
+          <input type="text" id="nome" autocomplete="name" maxlength="80" placeholder="Seu nome" required>
+        </label>
+        <label class="campo">
+          <span>WhatsApp (com DDD)</span>
+          <input type="tel" id="telefone" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="(11) 98765-4321" required>
+        </label>
+        <label class="campo">
+          <span>Observações (opcional)</span>
+          <textarea id="observacoes" maxlength="300" rows="2" placeholder="Algum detalhe para o barbeiro?"></textarea>
+        </label>
+      </div>
+
+      <p id="erro-formulario" class="erro-texto" role="alert" hidden></p>
+      <button type="submit" id="enviar" class="botao-principal">Solicitar horário</button>
+      <p class="nota">Ao enviar, o horário fica reservado para você e a barbearia confirma em seguida.</p>
+    </form>
+
+    <section id="sucesso" class="cartao sucesso" hidden>
+      <div class="selo" aria-hidden="true">✓</div>
+      <h2>Pedido recebido!</h2>
+      <p id="sucesso-resumo"></p>
+      <p>Seu horário está <strong>reservado</strong> e aguarda a confirmação da barbearia. Assim que aprovarmos, você fica sabendo.</p>
+      <button type="button" id="novo-pedido" class="botao-secundario">Fazer outra solicitação</button>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

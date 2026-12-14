@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../config/tema.dart';
 import '../../models/agendamento.dart';
 import '../../models/perfil_usuario.dart';
+import '../../repositories/agendamento_repository.dart';
 import '../../utils/datas.dart';
 import '../../utils/erros.dart';
 import 'novo_agendamento_dialog.dart';
@@ -60,10 +61,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
       return;
     }
 
-    final ocupados = {
-      for (final a in _atual)
-        if (!a.cancelado) '${a.barbeiroUid}|${a.hora}',
-    };
+    final ocupados = _atual.where((a) => a.bloqueiaHorario).toList();
 
     final n = await showDialog<NovoAgendamento>(
       context: context,
@@ -80,7 +78,10 @@ class _AgendaScreenState extends State<AgendaScreen> {
         'clienteId': n.cliente.id,
         'clienteNome': n.cliente.nome,
         'clienteTelefone': n.cliente.telefone,
+        'servicoId': n.servicoId,
         'servicoNome': n.servicoNome,
+        'duracaoMinutos': n.duracaoMinutos,
+        'origem': 'painel',
         'barbeiroUid': n.barbeiroUid,
         'barbeiroNome': n.barbeiroNome,
         'dia': diaIso(_dia),
@@ -109,6 +110,21 @@ class _AgendaScreenState extends State<AgendaScreen> {
     }
   }
 
+  Future<void> _decidir(Agendamento a, bool aprovar) async {
+    try {
+      final repo = AgendamentoRepository();
+      if (aprovar) {
+        await repo.aprovar(a, widget.perfil);
+        _aviso('Solicitação aprovada. Horário confirmado.');
+      } else {
+        await repo.recusar(a, widget.perfil);
+        _aviso('Solicitação recusada. Horário liberado.');
+      }
+    } catch (e) {
+      _aviso(mensagemDeErro(e));
+    }
+  }
+
   Widget _item(Agendamento a) {
     final cor = a.cancelado ? Colors.white38 : Colors.white;
 
@@ -118,7 +134,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
       decoration: BoxDecoration(
         color: cartao,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: bordaCartao),
+        border: Border.all(color: a.pendente ? dourado : bordaCartao),
       ),
       child: Row(
         children: [
@@ -146,7 +162,8 @@ class _AgendaScreenState extends State<AgendaScreen> {
                 ),
                 Text(
                   '${a.servicoNome} • ${a.barbeiroNome}'
-                  '${a.cancelado ? ' • cancelado' : ''}',
+                  '${a.cancelado ? ' • cancelado' : ''}'
+                  '${a.pendente ? ' • AGUARDANDO APROVAÇÃO' : ''}',
                   style: const TextStyle(color: Colors.white54, fontSize: 12),
                 ),
                 if (a.observacoes.isNotEmpty)
@@ -157,7 +174,18 @@ class _AgendaScreenState extends State<AgendaScreen> {
               ],
             ),
           ),
-          if (!a.cancelado)
+          if (a.pendente && widget.perfil.permissaoTotal) ...[
+            IconButton(
+              tooltip: 'Aprovar solicitação',
+              icon: const Icon(Icons.check_circle, color: dourado),
+              onPressed: () => _decidir(a, true),
+            ),
+            IconButton(
+              tooltip: 'Recusar solicitação',
+              icon: const Icon(Icons.cancel_outlined, color: Colors.redAccent),
+              onPressed: () => _decidir(a, false),
+            ),
+          ] else if (a.agendado)
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, color: Colors.white70),
               onSelected: (_) => _cancelar(a),
@@ -245,7 +273,9 @@ class _AgendaScreenState extends State<AgendaScreen> {
                 _atual = snapshot.data!;
                 final lista = _atual
                     .where(
-                      (a) => !_soMeus || a.barbeiroUid == widget.perfil.uid,
+                      (a) =>
+                          !a.recusado &&
+                          (!_soMeus || a.barbeiroUid == widget.perfil.uid),
                     )
                     .toList();
 

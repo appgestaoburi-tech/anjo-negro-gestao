@@ -39,6 +39,7 @@ class ServicoRepository {
         'descricao': '',
         'ativo': true,
         'imagemUrl': '',
+        'duracaoMinutos': s.duracaoMinutos,
         'ordem': i,
         'criadoEm': FieldValue.serverTimestamp(),
         'atualizadoEm': FieldValue.serverTimestamp(),
@@ -56,6 +57,7 @@ class ServicoRepository {
     required int precoCentavos,
     required bool aPartir,
     required String descricao,
+    int duracaoMinutos = 30,
   }) async {
     await _col.add({
       'nome': nome,
@@ -63,6 +65,7 @@ class ServicoRepository {
       'precoCentavos': precoCentavos,
       'tipoPreco': aPartir ? 'a_partir' : 'fixo',
       'descricao': descricao,
+      'duracaoMinutos': duracaoMinutos,
       'ativo': true,
       'imagemUrl': '',
       'ordem': DateTime.now().millisecondsSinceEpoch,
@@ -78,6 +81,7 @@ class ServicoRepository {
     required int precoCentavos,
     required bool aPartir,
     required String descricao,
+    int duracaoMinutos = 30,
   }) async {
     await _col.doc(id).update({
       'nome': nome,
@@ -85,6 +89,7 @@ class ServicoRepository {
       'precoCentavos': precoCentavos,
       'tipoPreco': aPartir ? 'a_partir' : 'fixo',
       'descricao': descricao,
+      'duracaoMinutos': duracaoMinutos,
       'atualizadoEm': FieldValue.serverTimestamp(),
     });
   }
