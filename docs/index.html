@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Solicite seu horário na Barbearia Anjo Negro pelo WhatsApp: escolha o serviço, o barbeiro, o dia e o horário. Segunda a sábado, das 09:00 às 20:00. Em dezembro, também aos domingos, das 10:00 às 15:00.">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Barbearia Anjo Negro">
+  <meta property="og:title" content="Barbearia Anjo Negro — Agendar horário">
+  <meta property="og:description" content="Escolha o serviço, o barbeiro, o dia e o horário. O pedido chega no nosso WhatsApp e confirmamos por lá. Segunda a sábado, das 09:00 às 20:00. Em dezembro, também aos domingos, das 10:00 às 15:00.">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <title>Barbearia Anjo Negro — Agendar horário</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="pagina">
+    <header class="cabecalho">
+      <h1 class="somente-leitor">Barbearia Anjo Negro</h1>
+      <img class="logo" src="logo.svg" alt="Barbearia Anjo Negro" width="720" height="300">
+      <p class="subtitulo">Escolha o serviço, o barbeiro, o dia e o horário. O pedido chega no nosso WhatsApp e confirmamos por lá. Segunda a sábado, das 09:00 às 20:00. Em dezembro, também aos domingos, das 10:00 às 15:00.</p>
+    </header>
+
+    <form id="formulario" class="cartao" novalidate>
+      <div class="passo">
+        <h2><span>1</span> Serviço</h2>
+        <div id="servicos" class="opcoes" role="radiogroup" aria-label="Serviço"></div>
+      </div>
+
+      <div class="passo">
+        <h2><span>2</span> Barbeiro</h2>
+        <div id="barbeiros" class="opcoes" role="radiogroup" aria-label="Barbeiro"></div>
+      </div>
+
+      <div class="passo">
+        <h2><span>3</span> Dia e horário</h2>
+        <label class="campo">
+          <span>Dia</span>
+          <input type="date" id="dia" required>
+        </label>
+        <p id="horarios-aviso" class="aviso">Escolha o serviço e o dia para ver os horários.</p>
+        <div id="horarios" class="horarios" role="radiogroup" aria-label="Horário"></div>
+      </div>
+
+      <div class="passo">
+        <h2><span>4</span> Seus dados</h2>
+        <label class="campo">
+          <span>Nome</span>
+          <input type="text" id="nome" autocomplete="name" maxlength="80" placeholder="Seu nome" required>
+        </label>
+        <label class="campo">
+          <span>Observações (opcional)</span>
+          <textarea id="observacoes" maxlength="300" rows="2" placeholder="Algum detalhe para o barbeiro?"></textarea>
+        </label>
+      </div>
+
+      <p id="erro-formulario" class="erro-texto" role="alert" hidden></p>
+      <button type="submit" id="enviar" class="botao-principal">Enviar pedido pelo WhatsApp</button>
+      <p class="nota">O horário fica garantido depois da nossa confirmação no WhatsApp.</p>
+    </form>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
