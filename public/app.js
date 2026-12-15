@@ -117,9 +117,17 @@
 
     const [ano, mes, dia] = estado.dia.split('-').map(Number);
     const data = new Date(ano, mes - 1, dia);
-    const especial = (agenda.horariosEspeciais || []).find(
-      (h) => h.mes === mes && h.diaSemana === data.getDay(),
-    );
+    if ((agenda.datasFechadas || []).includes(estado.dia)) {
+      return {
+        horarios: [],
+        aviso: 'A barbearia não abre neste dia (feriado). Escolha outro dia.',
+      };
+    }
+    const especial =
+      (agenda.horariosPorData || []).find((h) => h.data === estado.dia) ||
+      (agenda.horariosEspeciais || []).find(
+        (h) => h.mes === mes && h.diaSemana === data.getDay(),
+      );
     if (!especial && (agenda.diasFechados || []).includes(data.getDay())) {
       return {
         horarios: [],
