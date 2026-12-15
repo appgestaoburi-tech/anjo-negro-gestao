@@ -3,7 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Solicite seu horário na Barbearia Anjo Negro: escolha o serviço, o barbeiro e o horário. Sem cadastro.">
+  <meta name="description" content="Solicite seu horário na Barbearia Anjo Negro pelo WhatsApp: escolha o serviço, o barbeiro, o dia e o horário. Segunda a sábado, das 09:00 às 20:00. Em dezembro, também aos domingos, das 10:00 às 15:00.">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Barbearia Anjo Negro">
+  <meta property="og:title" content="Barbearia Anjo Negro — Agendar horário">
+  <meta property="og:description" content="Escolha o serviço, o barbeiro, o dia e o horário. O pedido chega no nosso WhatsApp e confirmamos por lá. Segunda a sábado, das 09:00 às 20:00. Em dezembro, também aos domingos, das 10:00 às 15:00.">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
   <title>Barbearia Anjo Negro — Agendar horário</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -12,19 +20,10 @@
     <header class="cabecalho">
       <h1 class="somente-leitor">Barbearia Anjo Negro</h1>
       <img class="logo" src="logo.svg" alt="Barbearia Anjo Negro" width="720" height="300">
-      <p class="subtitulo">Escolha o serviço, o barbeiro e o horário. Sem cadastro: é só deixar seu nome e WhatsApp.</p>
+      <p class="subtitulo">Escolha o serviço, o barbeiro, o dia e o horário. O pedido chega no nosso WhatsApp e confirmamos por lá. Segunda a sábado, das 09:00 às 20:00. Em dezembro, também aos domingos, das 10:00 às 15:00.</p>
     </header>
 
-    <section id="carregando" class="cartao">
-      <p>Carregando serviços e barbeiros…</p>
-    </section>
-
-    <section id="erro-geral" class="cartao erro" hidden>
-      <p id="erro-geral-texto"></p>
-      <button type="button" id="tentar-novamente" class="botao-secundario">Tentar novamente</button>
-    </section>
-
-    <form id="formulario" class="cartao" hidden novalidate>
+    <form id="formulario" class="cartao" novalidate>
       <div class="passo">
         <h2><span>1</span> Serviço</h2>
         <div id="servicos" class="opcoes" role="radiogroup" aria-label="Serviço"></div>
@@ -41,7 +40,7 @@
           <span>Dia</span>
           <input type="date" id="dia" required>
         </label>
-        <p id="horarios-aviso" class="aviso">Escolha o serviço, o barbeiro e o dia para ver os horários livres.</p>
+        <p id="horarios-aviso" class="aviso">Escolha o serviço e o dia para ver os horários.</p>
         <div id="horarios" class="horarios" role="radiogroup" aria-label="Horário"></div>
       </div>
 
@@ -52,27 +51,15 @@
           <input type="text" id="nome" autocomplete="name" maxlength="80" placeholder="Seu nome" required>
         </label>
         <label class="campo">
-          <span>WhatsApp (com DDD)</span>
-          <input type="tel" id="telefone" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="(11) 98765-4321" required>
-        </label>
-        <label class="campo">
           <span>Observações (opcional)</span>
           <textarea id="observacoes" maxlength="300" rows="2" placeholder="Algum detalhe para o barbeiro?"></textarea>
         </label>
       </div>
 
       <p id="erro-formulario" class="erro-texto" role="alert" hidden></p>
-      <button type="submit" id="enviar" class="botao-principal">Solicitar horário</button>
-      <p class="nota">Ao enviar, o horário fica reservado para você e a barbearia confirma em seguida.</p>
+      <button type="submit" id="enviar" class="botao-principal">Enviar pedido pelo WhatsApp</button>
+      <p class="nota">O horário fica garantido depois da nossa confirmação no WhatsApp.</p>
     </form>
-
-    <section id="sucesso" class="cartao sucesso" hidden>
-      <div class="selo" aria-hidden="true">✓</div>
-      <h2>Pedido recebido!</h2>
-      <p id="sucesso-resumo"></p>
-      <p>Seu horário está <strong>reservado</strong> e aguarda a confirmação da barbearia. Assim que aprovarmos, você fica sabendo.</p>
-      <button type="button" id="novo-pedido" class="botao-secundario">Fazer outra solicitação</button>
-    </section>
   </main>
 
   <script src="config.js"></script>

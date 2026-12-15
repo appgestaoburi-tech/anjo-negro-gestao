@@ -1,24 +1,31 @@
 'use strict';
 
+// Landing page versão WhatsApp: sem Firebase e sem servidor.
+// A página só monta a mensagem do pedido e abre o WhatsApp da barbearia.
+// Os horários mostrados são os do expediente (segunda a sábado,
+// 09:00 às 20:00; em dezembro, também domingo, 10:00 às 15:00);
+// a página não enxerga a agenda do aplicativo, por isso
+// o horário só fica garantido depois da confirmação na conversa.
+
 (function () {
   const config = window.ANJO_NEGRO_CONFIG || {};
-  const apiBase = String(config.apiBaseUrl || '/api').replace(/\/$/, '');
+  const agenda = config.agenda || {};
+  const servicos = config.servicos || [];
+  const barbeiros = [...(config.barbeiros || []), 'Sem preferência'];
 
   const estado = {
-    servicos: [],
-    barbeiros: [],
-    agenda: null,
     servicoId: null,
-    barbeiroUid: null,
+    barbeiro: null,
     dia: '',
     hora: null,
   };
 
   const el = (id) => document.getElementById(id);
-  const carregando = el('carregando');
-  const erroGeral = el('erro-geral');
   const formulario = el('formulario');
-  const sucesso = el('sucesso');
+
+  function servicoSelecionado() {
+    return servicos.find((s) => s.id === estado.servicoId) || null;
+  }
 
   function precoTexto(servico) {
     const valor = (servico.precoCentavos / 100).toLocaleString('pt-BR', {
@@ -26,23 +33,6 @@
       currency: 'BRL',
     });
     return servico.aPartir ? `a partir de ${valor}` : valor;
-  }
-
-  async function chamarApi(caminho, opcoes) {
-    const resposta = await fetch(`${apiBase}${caminho}`, {
-      headers: { 'Content-Type': 'application/json' },
-      ...opcoes,
-    });
-    let dados = {};
-    try {
-      dados = await resposta.json();
-    } catch (_) {
-      // Resposta sem JSON: usa a mensagem genérica abaixo.
-    }
-    if (!resposta.ok) {
-      throw new Error(dados.erro || 'Algo deu errado. Tente novamente.');
-    }
-    return dados;
   }
 
   function botaoOpcao({ titulo, detalhe, selecionada, aoClicar }) {
@@ -68,7 +58,7 @@
   function desenharServicos() {
     const caixa = el('servicos');
     caixa.innerHTML = '';
-    for (const servico of estado.servicos) {
+    for (const servico of servicos) {
       caixa.appendChild(
         botaoOpcao({
           titulo: servico.nome,
@@ -88,17 +78,15 @@
   function desenharBarbeiros() {
     const caixa = el('barbeiros');
     caixa.innerHTML = '';
-    for (const barbeiro of estado.barbeiros) {
+    for (const barbeiro of barbeiros) {
       caixa.appendChild(
         botaoOpcao({
-          titulo: barbeiro.nome,
+          titulo: barbeiro,
           detalhe: '',
-          selecionada: estado.barbeiroUid === barbeiro.uid,
+          selecionada: estado.barbeiro === barbeiro,
           aoClicar: () => {
-            estado.barbeiroUid = barbeiro.uid;
-            estado.hora = null;
+            estado.barbeiro = barbeiro;
             desenharBarbeiros();
-            atualizarHorarios();
           },
         }),
       );
@@ -123,33 +111,64 @@
     }
   }
 
-  async function atualizarHorarios() {
+  function horariosDoDia() {
+    const servico = servicoSelecionado();
+    if (!servico || !estado.dia) return { horarios: [], aviso: null };
+
+    const [ano, mes, dia] = estado.dia.split('-').map(Number);
+    const data = new Date(ano, mes - 1, dia);
+    const especial = (agenda.horariosEspeciais || []).find(
+      (h) => h.mes === mes && h.diaSemana === data.getDay(),
+    );
+    if (!especial && (agenda.diasFechados || []).includes(data.getDay())) {
+      return {
+        horarios: [],
+        aviso: 'A barbearia não abre aos domingos. Escolha outro dia.',
+      };
+    }
+
+    const agora = new Date();
+    const minimo = new Date(
+      agora.getTime() + (agenda.antecedenciaMinimaMinutos || 0) * 60000,
+    );
+    const horarios = [];
+    const abertura = especial
+      ? especial.aberturaMinutos
+      : agenda.aberturaMinutos || 9 * 60;
+    const fechamento = especial
+      ? especial.fechamentoMinutos
+      : agenda.fechamentoMinutos || 20 * 60;
+    const ultimoInicio = fechamento - servico.duracaoMinutos;
+    for (
+      let minutos = abertura;
+      minutos <= ultimoInicio;
+      minutos += agenda.intervaloMinutos || 30
+    ) {
+      const inicio = new Date(ano, mes - 1, dia, 0, minutos);
+      if (inicio < minimo) continue;
+      const hh = String(Math.floor(minutos / 60)).padStart(2, '0');
+      const mm = String(minutos % 60).padStart(2, '0');
+      horarios.push(`${hh}:${mm}`);
+    }
+    return {
+      horarios,
+      aviso:
+        horarios.length === 0
+          ? 'Não há mais horários neste dia. Tente outro dia.'
+          : 'Horários de funcionamento (a confirmação é pelo WhatsApp):',
+    };
+  }
+
+  function atualizarHorarios() {
     const aviso = el('horarios-aviso');
-    if (!estado.servicoId || !estado.barbeiroUid || !estado.dia) {
-      aviso.textContent =
-        'Escolha o serviço, o barbeiro e o dia para ver os horários livres.';
+    if (!estado.servicoId || !estado.dia) {
+      aviso.textContent = 'Escolha o serviço e o dia para ver os horários.';
       desenharHorarios([]);
       return;
     }
-    aviso.textContent = 'Buscando horários livres…';
-    desenharHorarios([]);
-    try {
-      const params = new URLSearchParams({
-        barbeiroUid: estado.barbeiroUid,
-        dia: estado.dia,
-        servicoId: estado.servicoId,
-      });
-      const dados = await chamarApi(`/landing/disponibilidade?${params}`);
-      if (dados.horarios.length === 0) {
-        aviso.textContent =
-          'Nenhum horário livre neste dia. Tente outro dia ou outro barbeiro.';
-      } else {
-        aviso.textContent = 'Horários livres:';
-      }
-      desenharHorarios(dados.horarios);
-    } catch (e) {
-      aviso.textContent = e.message;
-    }
+    const { horarios, aviso: texto } = horariosDoDia();
+    aviso.textContent = texto;
+    desenharHorarios(horarios);
   }
 
   function definirLimitesDoDia() {
@@ -159,112 +178,62 @@
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     campoDia.min = iso(hoje);
     const maximo = new Date(hoje);
-    maximo.setDate(maximo.getDate() + (estado.agenda?.antecedenciaMaximaDias || 30));
+    maximo.setDate(maximo.getDate() + (agenda.antecedenciaMaximaDias || 30));
     campoDia.max = iso(maximo);
   }
 
-  async function carregar() {
-    carregando.hidden = false;
-    erroGeral.hidden = true;
-    formulario.hidden = true;
-    sucesso.hidden = true;
-    try {
-      const dados = await chamarApi('/landing/dados');
-      estado.servicos = dados.servicos || [];
-      estado.barbeiros = dados.barbeiros || [];
-      estado.agenda = dados.agenda || null;
-      if (estado.servicos.length === 0 || estado.barbeiros.length === 0) {
-        throw new Error(
-          'O agendamento online está indisponível no momento. Tente mais tarde.',
-        );
-      }
-      desenharServicos();
-      desenharBarbeiros();
-      definirLimitesDoDia();
-      carregando.hidden = true;
-      formulario.hidden = false;
-    } catch (e) {
-      carregando.hidden = true;
-      el('erro-geral-texto').textContent = e.message;
-      erroGeral.hidden = false;
-    }
-  }
-
-  el('tentar-novamente').addEventListener('click', carregar);
   el('dia').addEventListener('change', (evento) => {
     estado.dia = evento.target.value;
     estado.hora = null;
     atualizarHorarios();
   });
 
-  formulario.addEventListener('submit', async (evento) => {
+  formulario.addEventListener('submit', (evento) => {
     evento.preventDefault();
     const erro = el('erro-formulario');
-    const enviar = el('enviar');
     erro.hidden = true;
 
     const nome = el('nome').value.trim();
-    const telefone = el('telefone').value.trim();
     const faltando = !estado.servicoId
       ? 'Escolha um serviço.'
-      : !estado.barbeiroUid
+      : !estado.barbeiro
         ? 'Escolha um barbeiro.'
         : !estado.dia
           ? 'Escolha o dia.'
           : !estado.hora
-            ? 'Escolha um horário livre.'
+            ? 'Escolha um horário.'
             : nome.length < 2
               ? 'Informe seu nome.'
-              : telefone.replace(/\D/g, '').length < 10
-                ? 'Informe um WhatsApp válido com DDD.'
-                : null;
+              : null;
     if (faltando) {
       erro.textContent = faltando;
       erro.hidden = false;
       return;
     }
 
-    enviar.disabled = true;
-    enviar.textContent = 'Enviando…';
-    try {
-      const dados = await chamarApi('/landing/solicitacoes', {
-        method: 'POST',
-        body: JSON.stringify({
-          nome,
-          telefone,
-          servicoId: estado.servicoId,
-          barbeiroUid: estado.barbeiroUid,
-          dia: estado.dia,
-          hora: estado.hora,
-          observacoes: el('observacoes').value.trim(),
-        }),
-      });
-      const [ano, mes, dia] = dados.dia.split('-');
-      el('sucesso-resumo').textContent =
-        `${dados.servicoNome} com ${dados.barbeiroNome}, ` +
-        `${dia}/${mes}/${ano} às ${dados.hora}.`;
-      formulario.hidden = true;
-      sucesso.hidden = false;
-      sucesso.scrollIntoView({ behavior: 'smooth' });
-    } catch (e) {
-      erro.textContent = e.message;
-      erro.hidden = false;
-      // Se o horário foi ocupado no meio do caminho, recarrega a grade.
-      estado.hora = null;
-      atualizarHorarios();
-    } finally {
-      enviar.disabled = false;
-      enviar.textContent = 'Solicitar horário';
-    }
+    const servico = servicoSelecionado();
+    const [ano, mes, dia] = estado.dia.split('-');
+    const observacoes = el('observacoes').value.trim();
+    const linhas = [
+      'Olá, Barbearia Anjo Negro! Quero solicitar um horário:',
+      '',
+      `Nome: ${nome}`,
+      `Serviço: ${servico.nome} (${precoTexto(servico)}, ${servico.duracaoMinutos} min)`,
+      `Barbeiro: ${estado.barbeiro}`,
+      `Dia: ${dia}/${mes}/${ano}`,
+      `Horário: ${estado.hora}`,
+    ];
+    if (observacoes) linhas.push(`Observações: ${observacoes}`);
+    linhas.push('', 'Pode confirmar se esse horário está disponível?');
+
+    const url =
+      `https://wa.me/${config.whatsapp}` +
+      `?text=${encodeURIComponent(linhas.join('\n'))}`;
+    window.open(url, '_blank', 'noopener');
   });
 
-  el('novo-pedido').addEventListener('click', () => {
-    estado.hora = null;
-    el('observacoes').value = '';
-    sucesso.hidden = true;
-    formulario.hidden = false;
-    atualizarHorarios();
-  });
-
-  carregar();
+  desenharServicos();
+  desenharBarbeiros();
+  definirLimitesDoDia();
+  atualizarHorarios();
 })();
