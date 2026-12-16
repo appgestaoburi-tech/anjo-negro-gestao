@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../config/tema.dart';
 import '../../models/comissao.dart';
@@ -90,6 +91,87 @@ class _ComissaoBarbeiroScreenState extends State<ComissaoBarbeiroScreen> {
         observacoes: entrada.observacoes,
       );
       _aviso('Comissão paga e lançada no caixa.');
+    } catch (e) {
+      _aviso(mensagemDeErro(e));
+    }
+  }
+
+  int _somaTipo(DadosComissaoBarbeiro dados, String tipo) {
+    int somar(List<Comissao> lista) => lista.fold<int>(
+          0,
+          (s, c) =>
+              s +
+              c.linhas
+                  .where((l) => l.tipo == tipo)
+                  .fold<int>(0, (x, l) => x + l.comissaoCentavos),
+        );
+    return somar(dados.creditos) - somar(dados.estornos);
+  }
+
+  /// Fecha e paga tudo que está pendente até agora (semana fechada ainda
+  /// não paga, se houver, mais a semana em andamento), sem esperar a
+  /// virada da semana. Comandas criadas depois do toque entram no
+  /// período seguinte pela regra existente (depois do último `ate`).
+  Future<void> _pagarAntecipado(
+    BrutoComissao bruto,
+    ComissaoConfig cfg,
+    List<Vale> vales,
+  ) async {
+    final agora = DateTime.now();
+    final corte = Timestamp.fromDate(agora);
+    final dados =
+        DadosComissaoBarbeiro.calcular(bruto, corte: corte).fecharAntecipado();
+    final plano = planejarVales(vales, limite: corte);
+    final liquido = dados.totalCentavos - plano.totalCentavos;
+
+    if (dados.ate == null || liquido <= 0) {
+      _aviso(
+        'Não há comissão a pagar (os vales cobrem o valor pendente).',
+      );
+      return;
+    }
+
+    final inicioSemana = inicioSemanaAtual(agora, cfg.diaInicio);
+    var inicioPeriodo = inicioSemana;
+    if (dados.de != null) {
+      final anterior = diaDe(dados.de!);
+      final diaSeguinte =
+          DateTime(anterior.year, anterior.month, anterior.day + 1);
+      if (diaSeguinte.isBefore(inicioSemana)) inicioPeriodo = diaSeguinte;
+    }
+
+    final entrada = await showDialog<EntradaPagamentoComissao>(
+      context: context,
+      builder: (_) => DialogPagarComissao(
+        nome: widget.barbeiroNome,
+        titulo: 'Fechar semana e pagar',
+        comissaoCentavos: dados.totalCentavos,
+        servicosCentavos: _somaTipo(dados, 'servico'),
+        produtosCentavos: _somaTipo(dados, 'produto'),
+        valesCentavos: plano.totalCentavos,
+        valorCentavos: liquido,
+        periodo:
+            '${formatarDia(inicioPeriodo)} a ${formatarDataHora(agora)}',
+        aviso: 'Fecha tudo que está pendente até agora'
+            '${dados.de != null && inicioPeriodo.isBefore(inicioSemana) ? ', incluindo a semana fechada ainda não paga' : ''}. '
+            'Comandas fechadas depois deste momento entram na próxima semana.',
+      ),
+    );
+
+    if (entrada == null || !mounted) return;
+
+    try {
+      await _repo.pagar(
+        perfil: widget.perfil,
+        barbeiroUid: widget.barbeiroUid,
+        barbeiroNome: widget.barbeiroNome,
+        dados: dados,
+        valesDescontar: plano.aDescontar,
+        modo: cfg.modo,
+        forma: entrada.forma,
+        observacoes: entrada.observacoes,
+      );
+      _aviso('Semana fechada e comissão paga e lançada no caixa.');
     } catch (e) {
       _aviso(mensagemDeErro(e));
     }
@@ -275,11 +357,25 @@ class _ComissaoBarbeiroScreenState extends State<ComissaoBarbeiroScreen> {
 
   Widget _conteudo(
     DadosComissaoBarbeiro d,
+    BrutoComissao bruto,
     ComissaoConfig cfg,
     DateTime agora,
     List<Vale> vales,
   ) {
     final plano = planejarVales(vales, limite: cfg.semanal ? d.corte : null);
+
+    // Prévia do fechamento antecipado: tudo que está pendente até agora
+    // (fechada + andamento), com os vales pagos até agora.
+    final corteAgora = Timestamp.fromDate(agora);
+    final dadosAntecipado =
+        DadosComissaoBarbeiro.calcular(bruto, corte: corteAgora);
+    final planoAntecipado = planejarVales(vales, limite: corteAgora);
+    final liquidoAntecipado =
+        dadosAntecipado.totalCentavos - planoAntecipado.totalCentavos;
+    final podeFecharAntecipado = _admin &&
+        cfg.semanal &&
+        d.andamentoCentavos > 0 &&
+        liquidoAntecipado > 0;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -292,6 +388,35 @@ class _ComissaoBarbeiroScreenState extends State<ComissaoBarbeiroScreen> {
         ),
         if (cfg.semanal) ...[
           CartaoAndamentoComissao(dados: d, cfg: cfg, agora: agora, plano: plano),
+          if (podeFecharAntecipado)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: () => _pagarAntecipado(bruto, cfg, vales),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: dourado,
+                    side: const BorderSide(color: dourado),
+                  ),
+                  icon: const Icon(Icons.lock_clock_outlined),
+                  label: const Text(
+                    'FECHAR SEMANA E PAGAR',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            )
+          else if (_admin && cfg.semanal && d.andamentoCentavos > 0)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Text(
+                'Os vales cobrem tudo que está pendente até agora; '
+                'não há valor a pagar no fechamento antecipado.',
+                style: TextStyle(color: Colors.orangeAccent, fontSize: 12),
+              ),
+            ),
           ProdutosVendidosSemana(
             creditos: d.andamentoCreditos,
             estornos: d.andamentoEstornos,
@@ -373,7 +498,7 @@ class _ComissaoBarbeiroScreenState extends State<ComissaoBarbeiroScreen> {
                     corte: corte,
                   );
 
-                  return _conteudo(dados, cfg, agora, vales);
+                  return _conteudo(dados, snapshot.data!, cfg, agora, vales);
                 },
               );
             },

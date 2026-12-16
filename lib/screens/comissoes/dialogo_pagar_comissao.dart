@@ -16,6 +16,10 @@ class DialogPagarComissao extends StatefulWidget {
   final int valesCentavos;
   final int valorCentavos; // a pagar, já sem os vales
   final String periodo;
+  final String? titulo;
+  final int? servicosCentavos;
+  final int? produtosCentavos;
+  final String? aviso;
 
   const DialogPagarComissao({
     super.key,
@@ -24,6 +28,10 @@ class DialogPagarComissao extends StatefulWidget {
     required this.valesCentavos,
     required this.valorCentavos,
     required this.periodo,
+    this.titulo,
+    this.servicosCentavos,
+    this.produtosCentavos,
+    this.aviso,
   });
 
   @override
@@ -80,7 +88,8 @@ class _DialogPagarComissaoState extends State<DialogPagarComissao> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: cartao,
-      title: const Text('Pagar comissão', style: TextStyle(color: dourado)),
+      title: Text(widget.titulo ?? 'Pagar comissão',
+          style: const TextStyle(color: dourado)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -95,7 +104,25 @@ class _DialogPagarComissaoState extends State<DialogPagarComissao> {
                 'Período: ${widget.periodo}',
                 style: const TextStyle(color: Colors.white54, fontSize: 13),
               ),
+            if (widget.aviso != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                widget.aviso!,
+                style:
+                    const TextStyle(color: Colors.orangeAccent, fontSize: 13),
+              ),
+            ],
             const SizedBox(height: 12),
+            if (widget.servicosCentavos != null)
+              _linha(
+                'Comissão de serviços',
+                Dinheiro.formatar(widget.servicosCentavos!),
+              ),
+            if (widget.produtosCentavos != null)
+              _linha(
+                'Comissão de produtos',
+                Dinheiro.formatar(widget.produtosCentavos!),
+              ),
             _linha('Comissões', Dinheiro.formatar(widget.comissaoCentavos)),
             if (widget.valesCentavos > 0)
               _linha(
