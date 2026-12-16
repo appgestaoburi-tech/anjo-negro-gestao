@@ -61,6 +61,38 @@ class DadosComissaoBarbeiro {
 
   int get totalCentavos => creditosCentavos - estornosCentavos;
 
+  /// Fechamento antecipado: os créditos/estornos já foram calculados com
+  /// corte em "agora" (semana fechada pendente + semana em andamento).
+  /// O `ate` gravado é o instante do último evento incluído, e não o
+  /// relógio da confirmação: assim, uma comanda criada ou estornada
+  /// enquanto o administrador confirma tem horário posterior ao `ate`
+  /// e entra no período seguinte, sem se perder nem ser paga duas vezes.
+  DadosComissaoBarbeiro fecharAntecipado() {
+    Timestamp? ultimo;
+    for (final c in creditos) {
+      ultimo = _maior(ultimo, c.criadoEm);
+    }
+    for (final c in estornos) {
+      ultimo = _maior(ultimo, c.estornadaEm);
+    }
+    if (ultimo == null) return this;
+    return DadosComissaoBarbeiro(
+      pagamentos: pagamentos,
+      ultimoValido: ultimoValido,
+      de: de,
+      ate: ultimo,
+      corte: ultimo,
+      creditos: creditos,
+      estornos: estornos,
+      creditosCentavos: creditosCentavos,
+      estornosCentavos: estornosCentavos,
+      andamentoCentavos: 0,
+      andamentoQtd: 0,
+      andamentoCreditos: const [],
+      andamentoEstornos: const [],
+    );
+  }
+
   static DadosComissaoBarbeiro calcular(
     BrutoComissao bruto, {
     Timestamp? corte,
