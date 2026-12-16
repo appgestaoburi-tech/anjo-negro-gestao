@@ -14,6 +14,7 @@ import '../../utils/periodo_comissao.dart';
 import 'cartoes_comissao.dart';
 import 'dialogo_pagar_comissao.dart';
 import 'itens_comissao.dart';
+import 'produtos_vendidos_semana.dart';
 import 'resumo_fechamento.dart';
 
 class ComissaoBarbeiroScreen extends StatefulWidget {
@@ -289,8 +290,22 @@ class _ComissaoBarbeiroScreenState extends State<ComissaoBarbeiroScreen> {
           estornos: d.estornos,
           valesCentavos: plano.totalCentavos,
         ),
-        if (cfg.semanal)
+        if (cfg.semanal) ...[
           CartaoAndamentoComissao(dados: d, cfg: cfg, agora: agora, plano: plano),
+          ProdutosVendidosSemana(
+            creditos: d.andamentoCreditos,
+            estornos: d.andamentoEstornos,
+          ),
+          _recolhivel(
+            'COMANDAS DA SEMANA EM ANDAMENTO',
+            d.andamentoCreditos.length,
+            [
+              for (final c in d.andamentoCreditos) TileComissao(comissao: c),
+              for (final c in d.andamentoEstornos)
+                TileComissao(comissao: c, estorno: true),
+            ],
+          ),
+        ],
         _recolhivel('COMANDAS DA SEMANA FECHADA', d.creditos.length, [
           for (final c in d.creditos) TileComissao(comissao: c),
           for (final c in d.estornos) TileComissao(comissao: c, estorno: true),

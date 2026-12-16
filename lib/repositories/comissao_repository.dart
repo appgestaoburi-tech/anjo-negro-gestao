@@ -40,6 +40,8 @@ class DadosComissaoBarbeiro {
   final int estornosCentavos;
   final int andamentoCentavos; // comissões após o corte, líquidas
   final int andamentoQtd;
+  final List<Comissao> andamentoCreditos; // comandas após o corte
+  final List<Comissao> andamentoEstornos; // estornos após o corte
 
   const DadosComissaoBarbeiro({
     required this.pagamentos,
@@ -53,6 +55,8 @@ class DadosComissaoBarbeiro {
     required this.estornosCentavos,
     required this.andamentoCentavos,
     required this.andamentoQtd,
+    required this.andamentoCreditos,
+    required this.andamentoEstornos,
   });
 
   int get totalCentavos => creditosCentavos - estornosCentavos;
@@ -94,19 +98,32 @@ class DadosComissaoBarbeiro {
     });
 
     // O que veio depois do corte (só existe no modo semanal).
-    var andamento = 0;
-    var andamentoQtd = 0;
+    final andamentoCreditos = <Comissao>[];
+    final andamentoEstornos = <Comissao>[];
     if (corte != null) {
       for (final c in bruto.comissoes) {
         if (depois(c.criadoEm) && !noCorte(c.criadoEm)) {
-          andamento += c.totalCentavos;
-          andamentoQtd++;
+          andamentoCreditos.add(c);
         }
         if (c.estornada && depois(c.estornadaEm) && !noCorte(c.estornadaEm)) {
-          andamento -= c.totalCentavos;
+          andamentoEstornos.add(c);
         }
       }
+      andamentoCreditos.sort((a, b) {
+        final x = a.criadoEm ?? Timestamp.now();
+        final y = b.criadoEm ?? Timestamp.now();
+        return y.compareTo(x);
+      });
+      andamentoEstornos.sort((a, b) {
+        final x = a.estornadaEm ?? Timestamp.now();
+        final y = b.estornadaEm ?? Timestamp.now();
+        return y.compareTo(x);
+      });
     }
+    final andamento =
+        andamentoCreditos.fold<int>(0, (s, c) => s + c.totalCentavos) -
+            andamentoEstornos.fold<int>(0, (s, c) => s + c.totalCentavos);
+    final andamentoQtd = andamentoCreditos.length;
 
     Timestamp? ate;
     if (creditos.isNotEmpty || estornos.isNotEmpty) {
@@ -134,6 +151,8 @@ class DadosComissaoBarbeiro {
       estornosCentavos: estornos.fold<int>(0, (s, c) => s + c.totalCentavos),
       andamentoCentavos: andamento,
       andamentoQtd: andamentoQtd,
+      andamentoCreditos: andamentoCreditos,
+      andamentoEstornos: andamentoEstornos,
     );
   }
 }
