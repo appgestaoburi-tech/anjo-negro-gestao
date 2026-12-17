@@ -1,3 +1,9 @@
+import Color
+import RenderingHints
+import BufferedImage
+import ByteArrayInputStream
+import Base64
+import ImageIO
 
 plugins {
     id("com.android.application")
@@ -65,29 +71,29 @@ val generateLauncherIcons by tasks.registering {
     )
     doLast {
         val encoded = launcherIconSource.asFile.readText().replace(Regex("\\s"), "")
-        val bytes = java.util.Base64.getDecoder().decode(encoded)
-        val source = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(bytes))
+        val bytes = Base64.getDecoder().decode(encoded)
+        val source = ImageIO.read(ByteArrayInputStream(bytes))
             ?: error("Não foi possível ler icon/launcher_icon.jpg.b64")
 
         fun scaled(size: Int, contentScale: Double, alpha: Boolean):
-            java.awt.image.BufferedImage {
+            BufferedImage {
             val type = if (alpha) {
-                java.awt.image.BufferedImage.TYPE_INT_ARGB
+                BufferedImage.TYPE_INT_ARGB
             } else {
-                java.awt.image.BufferedImage.TYPE_INT_RGB
+                BufferedImage.TYPE_INT_RGB
             }
-            val image = java.awt.image.BufferedImage(size, size, type)
+            val image = BufferedImage(size, size, type)
             val graphics = image.createGraphics()
             graphics.setRenderingHint(
-                java.awt.RenderingHints.KEY_INTERPOLATION,
-                java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC,
+                RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_BICUBIC,
             )
             graphics.setRenderingHint(
-                java.awt.RenderingHints.KEY_RENDERING,
-                java.awt.RenderingHints.VALUE_RENDER_QUALITY,
+                RenderingHints.KEY_RENDERING,
+                RenderingHints.VALUE_RENDER_QUALITY,
             )
             if (!alpha) {
-                graphics.color = java.awt.Color(5, 5, 5)
+                graphics.color = Color(5, 5, 5)
                 graphics.fillRect(0, 0, size, size)
             }
             val inner = (size * contentScale).toInt()
@@ -97,10 +103,10 @@ val generateLauncherIcons by tasks.registering {
             return image
         }
 
-        fun write(image: java.awt.image.BufferedImage, path: String) {
+        fun write(image: BufferedImage, path: String) {
             val file = launcherResDir.file(path).asFile
             file.parentFile.mkdirs()
-            check(javax.imageio.ImageIO.write(image, "png", file)) {
+            check(ImageIO.write(image, "png", file)) {
                 "Não foi possível gerar $path"
             }
         }
