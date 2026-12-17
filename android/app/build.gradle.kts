@@ -1,9 +1,9 @@
-import Color
-import RenderingHints
-import BufferedImage
-import ByteArrayInputStream
-import Base64
-import ImageIO
+import java.awt.Color
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.util.Base64
+import javax.imageio.ImageIO
 
 plugins {
     id("com.android.application")
@@ -11,6 +11,12 @@ plugins {
     id("com.google.gms.google-services")
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Ícone gerado no build (ver generateLauncherIcons abaixo): os PNGs vão
+// para o diretório de build, nunca para src/, para não colidir com as
+// entradas do mergeResources.
+val generatedLauncherResDir =
+    layout.buildDirectory.dir("generated/launcherIcons/res")
 
 android {
     namespace = "com.anjonegro.gestao"
@@ -28,6 +34,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    sourceSets {
+        getByName("main") {
+            res.directories.add(generatedLauncherResDir.get().asFile.path)
+        }
     }
 
     buildTypes {
@@ -51,7 +63,7 @@ flutter {
 // repositório não depender de PNG binário: antes de compilar, esta tarefa
 // decodifica a imagem-fonte e escreve os ic_launcher de cada densidade.
 val launcherIconSource = layout.projectDirectory.file("icon/launcher_icon.jpg.b64")
-val launcherResDir = layout.projectDirectory.dir("src/main/res")
+val launcherResDir = generatedLauncherResDir.get()
 
 val generateLauncherIcons by tasks.registering {
     val legacySizes = mapOf(
@@ -63,12 +75,7 @@ val generateLauncherIcons by tasks.registering {
         "xxhdpi" to 324, "xxxhdpi" to 432,
     )
     inputs.file(launcherIconSource)
-    outputs.files(
-        legacySizes.keys.map { launcherResDir.file("mipmap-$it/ic_launcher.png") } +
-            foregroundSizes.keys.map {
-                launcherResDir.file("mipmap-$it/ic_launcher_foreground.png")
-            },
-    )
+    outputs.dir(launcherResDir)
     doLast {
         val encoded = launcherIconSource.asFile.readText().replace(Regex("\\s"), "")
         val bytes = Base64.getDecoder().decode(encoded)
@@ -126,7 +133,7 @@ val generateLauncherIcons by tasks.registering {
 }
 
 tasks.configureEach {
-    if ((name.startsWith("merge") && name.endsWith("Resources")) || name == "preBuild") {
+    if (name.contains("Resources") || name == "preBuild") {
         dependsOn(generateLauncherIcons)
     }
 }
