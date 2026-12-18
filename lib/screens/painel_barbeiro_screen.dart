@@ -10,6 +10,7 @@ import '../widgets/indicador_entradas_dia.dart';
 import '../widgets/indicadores_dia.dart';
 import 'artes/artes_screen.dart';
 import 'catalogo/catalogo_screen.dart';
+import 'clientes/clientes_screen.dart';
 import 'comandas/comandas_screen.dart';
 import 'comandas/nova_comanda.dart';
 import 'pacotes/pacotes_clientes_screen.dart';
@@ -100,6 +101,11 @@ class PainelBarbeiroScreen extends StatelessWidget {
                     titulo: 'Comandas',
                     icone: Icons.receipt_long,
                     onTap: () => _abrir(context, ComandasScreen(perfil: perfil)),
+                  ),
+                  ModuloCard(
+                    titulo: 'Clientes',
+                    icone: Icons.people,
+                    onTap: () => _abrir(context, const ClientesScreen()),
                   ),
                   ModuloCard(
                     titulo: 'Catálogo de serviços',
