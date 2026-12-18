@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/perfil_usuario.dart';
 import '../widgets/cards_painel.dart';
+import 'artes/artes_screen.dart';
 import 'caixa/caixa_screen.dart';
 import 'catalogo/catalogo_screen.dart';
 import 'clientes/clientes_screen.dart';
@@ -117,6 +118,11 @@ class ModulosPainel extends StatelessWidget {
             icone: Icons.badge_outlined,
             onTap: () => _abrir(context, FuncionariosScreen(perfil: perfil)),
           ),
+        ModuloCard(
+          titulo: 'Artes',
+          icone: Icons.auto_awesome,
+          onTap: () => _abrir(context, const ArtesScreen()),
+        ),
         if (perfil.permissaoTotal)
           ModuloCard(
             titulo: 'Configurações',
