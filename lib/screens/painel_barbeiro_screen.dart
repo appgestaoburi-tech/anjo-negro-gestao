@@ -8,8 +8,8 @@ import '../widgets/cartao_agenda.dart';
 import '../widgets/indicador_comandas_abertas.dart';
 import '../widgets/indicador_entradas_dia.dart';
 import '../widgets/indicadores_dia.dart';
+import 'artes/artes_screen.dart';
 import 'catalogo/catalogo_screen.dart';
-import 'clientes/clientes_screen.dart';
 import 'comandas/comandas_screen.dart';
 import 'comandas/nova_comanda.dart';
 import 'pacotes/pacotes_clientes_screen.dart';
@@ -102,12 +102,6 @@ class PainelBarbeiroScreen extends StatelessWidget {
                     onTap: () => _abrir(context, ComandasScreen(perfil: perfil)),
                   ),
                   ModuloCard(
-                    titulo: 'Clientes',
-                    icone: Icons.people,
-                    onTap: () =>
-                        _abrir(context, const ClientesScreen()),
-                  ),
-                  ModuloCard(
                     titulo: 'Catálogo de serviços',
                     icone: Icons.content_cut,
                     onTap: () => _abrir(context, CatalogoScreen(perfil: perfil)),
@@ -122,6 +116,11 @@ class PainelBarbeiroScreen extends StatelessWidget {
                   titulo: 'Meus vales',
                   icone: Icons.account_balance_wallet_outlined,
                   onTap: () => _abrir(context, ValesScreen(perfil: perfil)),
+                ),
+                ModuloCard(
+                  titulo: 'Artes',
+                  icone: Icons.auto_awesome,
+                  onTap: () => _abrir(context, const ArtesScreen()),
                 ),
                 ModuloCard(
                   titulo: 'Meus relatórios',

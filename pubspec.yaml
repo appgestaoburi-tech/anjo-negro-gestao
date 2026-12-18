@@ -19,6 +19,11 @@ dependencies:
   qr_flutter: ^4.1.0
   print_bluetooth_thermal: ^1.2.2
   url_launcher: ^6.3.0
+  image_picker: ^1.2.4
+  share_plus: ^13.3.1
+  cross_file: ^0.3.4+2
+  gal: ^2.3.3
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
@@ -28,4 +33,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/artes/
   
