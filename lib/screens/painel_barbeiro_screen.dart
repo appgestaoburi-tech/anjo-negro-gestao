@@ -10,6 +10,7 @@ import '../widgets/indicador_entradas_dia.dart';
 import '../widgets/indicadores_dia.dart';
 import 'artes/artes_screen.dart';
 import 'catalogo/catalogo_screen.dart';
+import 'comissoes/comissao_barbeiro_screen.dart';
 import 'clientes/clientes_screen.dart';
 import 'comandas/comandas_screen.dart';
 import 'comandas/nova_comanda.dart';
@@ -127,6 +128,18 @@ class PainelBarbeiroScreen extends StatelessWidget {
                   titulo: 'Artes',
                   icone: Icons.auto_awesome,
                   onTap: () => _abrir(context, const ArtesScreen()),
+                ),
+                ModuloCard(
+                  titulo: 'Minhas comissões',
+                  icone: Icons.percent,
+                  onTap: () => _abrir(
+                    context,
+                    ComissaoBarbeiroScreen(
+                      perfil: perfil,
+                      barbeiroUid: perfil.uid,
+                      barbeiroNome: perfil.nome,
+                    ),
+                  ),
                 ),
                 ModuloCard(
                   titulo: 'Meus relatórios',

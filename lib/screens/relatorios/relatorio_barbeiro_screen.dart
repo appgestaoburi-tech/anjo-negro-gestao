@@ -6,6 +6,8 @@ import '../../models/comissao.dart';
 import '../../models/perfil_usuario.dart';
 import '../../utils/datas.dart';
 import '../../utils/dinheiro.dart';
+import '../../repositories/configuracao_repository.dart';
+import '../../utils/periodo_comissao.dart';
 import '../../utils/relatorio_calculo.dart';
 
 class RelatorioBarbeiroScreen extends StatefulWidget {
@@ -21,6 +23,17 @@ class RelatorioBarbeiroScreen extends StatefulWidget {
 class _RelatorioBarbeiroScreenState extends State<RelatorioBarbeiroScreen> {
   String _modo = 'semana';
   DateTime _ref = DateTime.now();
+  int _diaInicioSemana = 6; // sábado, igual ao fechamento de comissões
+
+  @override
+  void initState() {
+    super.initState();
+    ConfiguracaoRepository().observarComissoes().listen((cfg) {
+      if (mounted && cfg.diaInicio != _diaInicioSemana) {
+        setState(() => _diaInicioSemana = cfg.diaInicio);
+      }
+    });
+  }
 
   late final Stream<List<ComandaDia>> _comandas = FirebaseFirestore.instance
       .collection('comandas')
@@ -44,7 +57,7 @@ class _RelatorioBarbeiroScreenState extends State<RelatorioBarbeiroScreen> {
       .map((s) => s.docs.map(Comissao.doDocumento).toList());
 
   DateTime get _ini {
-    if (_modo == 'semana') return segundaDaSemana(_ref);
+    if (_modo == 'semana') return inicioSemanaAtual(_ref, _diaInicioSemana);
     if (_modo == 'mes') return DateTime(_ref.year, _ref.month, 1);
     return DateTime(_ref.year, _ref.month, _ref.day);
   }
