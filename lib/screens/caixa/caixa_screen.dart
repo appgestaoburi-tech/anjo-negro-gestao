@@ -3,9 +3,11 @@ import '../../config/formas_pagamento.dart';
 import '../../config/tema.dart';
 import '../../models/perfil_usuario.dart';
 import '../../repositories/caixa_repository.dart';
+import '../../repositories/configuracao_repository.dart';
 import '../../utils/datas.dart';
 import '../../utils/dinheiro.dart';
 import '../../utils/erros.dart';
+import '../../utils/periodo_comissao.dart';
 import 'despesas_screen.dart';
 
 class CaixaScreen extends StatefulWidget {
@@ -29,6 +31,7 @@ class _CaixaScreenState extends State<CaixaScreen> {
 
   String _modo = 'dia'; // dia | semana | mes
   DateTime _ref = DateTime.now();
+  int _diaInicioSemana = 6; // sábado, igual ao fechamento de comissões
 
   late Stream<ResumoCaixa> _resumo;
   late Stream<List<Fechamento>> _fechamentos;
@@ -37,10 +40,18 @@ class _CaixaScreenState extends State<CaixaScreen> {
   void initState() {
     super.initState();
     _atualizar();
+    ConfiguracaoRepository().observarComissoes().listen((cfg) {
+      if (mounted && cfg.diaInicio != _diaInicioSemana) {
+        setState(() {
+          _diaInicioSemana = cfg.diaInicio;
+          _atualizar();
+        });
+      }
+    });
   }
 
   DateTime get _inicioData {
-    if (_modo == 'semana') return segundaDaSemana(_ref);
+    if (_modo == 'semana') return inicioSemanaAtual(_ref, _diaInicioSemana);
     if (_modo == 'mes') return DateTime(_ref.year, _ref.month, 1);
     return DateTime(_ref.year, _ref.month, _ref.day);
   }
