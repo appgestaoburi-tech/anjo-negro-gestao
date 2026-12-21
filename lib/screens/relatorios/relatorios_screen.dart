@@ -5,6 +5,8 @@ import '../../models/comanda.dart';
 import '../../models/perfil_usuario.dart';
 import '../../utils/datas.dart';
 import '../../utils/dinheiro.dart';
+import '../../repositories/configuracao_repository.dart';
+import '../../utils/periodo_comissao.dart';
 import '../../utils/relatorio_calculo.dart';
 import '../../widgets/secao_comissoes_periodo.dart';
 
@@ -20,16 +22,25 @@ class RelatoriosScreen extends StatefulWidget {
 class _RelatoriosScreenState extends State<RelatoriosScreen> {
   String _modo = 'dia';
   DateTime _ref = DateTime.now();
+  int _diaInicioSemana = 6; // sábado, igual ao fechamento de comissões
   late Stream<List<ComandaDia>> _stream;
 
   @override
   void initState() {
     super.initState();
     _atualizar();
+    ConfiguracaoRepository().observarComissoes().listen((cfg) {
+      if (mounted && cfg.diaInicio != _diaInicioSemana) {
+        setState(() {
+          _diaInicioSemana = cfg.diaInicio;
+          _atualizar();
+        });
+      }
+    });
   }
 
   DateTime get _ini {
-    if (_modo == 'semana') return segundaDaSemana(_ref);
+    if (_modo == 'semana') return inicioSemanaAtual(_ref, _diaInicioSemana);
     if (_modo == 'mes') return DateTime(_ref.year, _ref.month, 1);
     return DateTime(_ref.year, _ref.month, _ref.day);
   }
