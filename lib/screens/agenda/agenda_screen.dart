@@ -4,13 +4,22 @@ import '../../config/tema.dart';
 import '../../models/agendamento.dart';
 import '../../models/perfil_usuario.dart';
 import '../../utils/datas.dart';
+import '../../services/widget_tela_inicial.dart';
 import '../../utils/erros.dart';
 import 'novo_agendamento_dialog.dart';
 
 class AgendaScreen extends StatefulWidget {
   final PerfilUsuario perfil;
 
-  const AgendaScreen({super.key, required this.perfil});
+  /// Abre o diálogo de novo horário assim que a tela aparece
+  /// (atalho "Agendar" do widget da tela inicial).
+  final bool abrirNovoAoEntrar;
+
+  const AgendaScreen({
+    super.key,
+    required this.perfil,
+    this.abrirNovoAoEntrar = false,
+  });
 
   @override
   State<AgendaScreen> createState() => _AgendaScreenState();
@@ -27,6 +36,16 @@ class _AgendaScreenState extends State<AgendaScreen> {
   void initState() {
     super.initState();
     _atualizar();
+    if (widget.abrirNovoAoEntrar) {
+      // Espera a agenda carregar para o diálogo já saber os horários
+      // ocupados e não deixar agendar em cima de outro.
+      _stream.first.then((lista) {
+        _atual = lista;
+        if (mounted) _novo();
+      }).catchError((_) {
+        if (mounted) _novo();
+      });
+    }
   }
 
   void _atualizar() {
@@ -77,9 +96,9 @@ class _AgendaScreenState extends State<AgendaScreen> {
 
     try {
       await _col.add({
-        'clienteId': n.cliente.id,
-        'clienteNome': n.cliente.nome,
-        'clienteTelefone': n.cliente.telefone,
+        'clienteId': n.cliente?.id ?? '',
+        'clienteNome': n.clienteNome,
+        'clienteTelefone': n.cliente?.telefone ?? '',
         'servicoNome': n.servicoNome,
         'barbeiroUid': n.barbeiroUid,
         'barbeiroNome': n.barbeiroNome,
@@ -91,6 +110,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
         'criadoEm': FieldValue.serverTimestamp(),
       });
       _aviso('Horário agendado.');
+      WidgetTelaInicial.atualizarAgendamentos();
     } catch (e) {
       _aviso(mensagemDeErro(e));
     }
@@ -104,6 +124,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
         'canceladoEm': FieldValue.serverTimestamp(),
         'atualizadoEm': FieldValue.serverTimestamp(),
       });
+      WidgetTelaInicial.atualizarAgendamentos();
     } catch (e) {
       _aviso(mensagemDeErro(e));
     }

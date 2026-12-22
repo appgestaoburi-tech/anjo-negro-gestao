@@ -8,7 +8,10 @@ import '../../repositories/funcionario_repository.dart';
 import '../../repositories/servico_repository.dart';
 
 class NovoAgendamento {
-  final Cliente cliente;
+  /// Cliente cadastrado escolhido, ou null no agendamento sem cadastro
+  /// (só o nome digitado, em [clienteNome]).
+  final Cliente? cliente;
+  final String clienteNome;
   final String servicoNome;
   final String barbeiroUid;
   final String barbeiroNome;
@@ -17,6 +20,7 @@ class NovoAgendamento {
 
   const NovoAgendamento({
     required this.cliente,
+    required this.clienteNome,
     required this.servicoNome,
     required this.barbeiroUid,
     required this.barbeiroNome,
@@ -48,6 +52,7 @@ class _DialogNovoAgendamentoState extends State<DialogNovoAgendamento> {
   List<Funcionario> _barbeiros = [];
 
   Cliente? _cliente;
+  TextEditingController? _nomeController;
   String? _servico;
   String? _barbeiroUid;
   TimeOfDay? _hora;
@@ -102,8 +107,9 @@ class _DialogNovoAgendamentoState extends State<DialogNovoAgendamento> {
   }
 
   void _salvar() {
-    if (_cliente == null) {
-      setState(() => _erro = 'Escolha um cliente da lista.');
+    final nomeDigitado = _nomeController?.text.trim() ?? '';
+    if (_cliente == null && nomeDigitado.isEmpty) {
+      setState(() => _erro = 'Digite o nome do cliente ou escolha da lista.');
       return;
     }
     if (_servico == null) {
@@ -132,7 +138,8 @@ class _DialogNovoAgendamentoState extends State<DialogNovoAgendamento> {
     Navigator.pop(
       context,
       NovoAgendamento(
-        cliente: _cliente!,
+        cliente: _cliente,
+        clienteNome: _cliente?.nome ?? nomeDigitado,
         servicoNome: _servico!,
         barbeiroUid: _barbeiroUid!,
         barbeiroNome: nome,
@@ -177,15 +184,20 @@ class _DialogNovoAgendamentoState extends State<DialogNovoAgendamento> {
                       _cliente = c;
                       _erro = null;
                     }),
-                    fieldViewBuilder: (ctx, controller, foco, _) => TextField(
+                    fieldViewBuilder: (ctx, controller, foco, _) {
+                      _nomeController = controller;
+                      return TextField(
                       controller: controller,
                       focusNode: foco,
                       onChanged: (_) => _cliente = null,
                       decoration: const InputDecoration(
-                        labelText: 'Cliente (digite para buscar)',
+                        labelText: 'Cliente (nome ou buscar cadastrado)',
+                        helperText:
+                            'Sem cadastro: é só digitar o nome e agendar.',
                         prefixIcon: Icon(Icons.person_search),
                       ),
-                    ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(

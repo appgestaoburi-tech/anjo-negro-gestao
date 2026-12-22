@@ -55,6 +55,35 @@ Future<void> iniciarNovaComanda(
   }
 }
 
+/// Abre uma comanda sem cadastro direto, sem seletor de cliente
+/// (atalho "Nova comanda" do widget da tela inicial).
+Future<void> iniciarNovaComandaSemCadastro(
+  BuildContext context,
+  PerfilUsuario perfil,
+) async {
+  final navegador = Navigator.of(context);
+  final mensagens = ScaffoldMessenger.of(context);
+  try {
+    final id = await ComandaRepository().criar(perfil, cliente: null);
+    navegador.push(
+      MaterialPageRoute(
+        builder: (_) => ComandaScreen(comandaId: id, perfil: perfil),
+      ),
+    );
+  } catch (e) {
+    mensagens.showSnackBar(
+      SnackBar(
+        content: Text(
+          mensagemDeErro(
+            e,
+            padrao: 'Não foi possível abrir a comanda. Verifique a conexão.',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SeletorCliente extends StatefulWidget {
   const _SeletorCliente();
 
