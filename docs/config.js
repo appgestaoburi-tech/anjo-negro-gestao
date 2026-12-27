@@ -28,7 +28,9 @@ window.ANJO_NEGRO_CONFIG = {
     // Datas em que a barbearia não abre (feriados), no formato AAAA-MM-DD.
     datasFechadas: ['2026-12-25', '2027-01-01'],
     // Horário reduzido em uma data específica (ex.: véspera de feriado).
-    horariosPorData: [],
+    horariosPorData: [
+      { data: '2026-12-31', aberturaMinutos: 9 * 60, fechamentoMinutos: 18 * 60 },
+    ],
   },
 
   servicos: [

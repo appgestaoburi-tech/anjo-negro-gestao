@@ -158,12 +158,17 @@
       const mm = String(minutos % 60).padStart(2, '0');
       horarios.push(`${hh}:${mm}`);
     }
+    const porData = (agenda.horariosPorData || []).some(
+      (h) => h.data === estado.dia,
+    );
     return {
       horarios,
       aviso:
         horarios.length === 0
           ? 'Não há mais horários neste dia. Tente outro dia.'
-          : 'Horários de funcionamento (a confirmação é pelo WhatsApp):',
+          : porData
+            ? `Horário especial neste dia: atendimento até às ${String(Math.floor(fechamento / 60)).padStart(2, '0')}:${String(fechamento % 60).padStart(2, '0')} (a confirmação é pelo WhatsApp):`
+            : 'Horários de funcionamento (a confirmação é pelo WhatsApp):',
     };
   }
 
