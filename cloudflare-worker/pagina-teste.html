@@ -387,7 +387,6 @@ body {
       caixa.appendChild(
         botaoOpcao({
           titulo: barbeiro.nome,
-          detalhe: `Agenda própria — horários só do ${barbeiro.nome}`,
           selecionada: estado.barbeiroUid === barbeiro.uid,
           aoClicar: () => {
             if (estado.barbeiroUid !== barbeiro.uid) estado.hora = null;
