@@ -1211,7 +1211,7 @@ async function tratarRequisicao(request, env) {
       // Só para conferir que o Worker está no ar; não expõe dado nenhum.
       return responderJson(200, { ok: true, servico: 'landing-agendamento' }, cors);
     }
-    if (caminho === '/teste' && request.method === 'GET') {
+    if (caminho === '/teste' && (request.method === 'GET' || request.method === 'HEAD')) {
       // Página de teste da landing integrada, no mesmo endereço do
       // servidor (sem CORS). Não divulgada aos clientes; a página
       // pelo WhatsApp continua sendo a oficial até o teste fechar.
