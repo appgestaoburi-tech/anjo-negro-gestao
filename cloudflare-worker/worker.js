@@ -79,9 +79,11 @@ function registrarErro(contexto, e) {
 
 // =====================================================================
 // Lógica de agenda (portada de functions/src/agenda.js, sem Firebase)
-// Expediente: seg–sáb 09:00–20:00, domingo fechado, slots de 30 min,
-// até 30 dias de antecedência, mínimo 60 min. Sobrescrevível pelo
-// documento configuracoes/agenda no Firestore.
+// Expediente: seg–sáb 09:00–20:00, slots de 30 min, até 30 dias de
+// antecedência, mínimo 60 min. Horários especiais (mesmos da página
+// pelo WhatsApp): domingo de dezembro 10:00–15:00, feriados fechados
+// e 31/12/2026 até às 18:00. Sobrescrevível pelo documento
+// configuracoes/agenda no Firestore.
 // =====================================================================
 
 const CONFIGURACAO_PADRAO = {
@@ -94,6 +96,17 @@ const CONFIGURACAO_PADRAO = {
   intervaloAlmocoInicio: null,
   intervaloAlmocoFim: null,
   fusoHorario: 'America/Sao_Paulo',
+  // Datas em que a barbearia não abre (feriados), AAAA-MM-DD.
+  datasFechadas: ['2026-12-25', '2027-01-01'],
+  // Horário reduzido em data específica (véspera de feriado).
+  horariosPorData: {
+    '2026-12-31': { abertura: '09:00', fechamento: '18:00' },
+  },
+  // Horário especial por mês e dia da semana ISO (seg=1 ... dom=7):
+  // em dezembro, domingo abre das 10:00 às 15:00.
+  horariosEspeciais: [
+    { mes: 12, diaSemana: 7, abertura: '10:00', fechamento: '15:00' },
+  ],
 };
 
 function inteiroValido(valor, padrao, minimo, maximo) {
@@ -123,6 +136,60 @@ function normalizarConfiguracao(dados) {
     intervaloAlmocoInicio: almocoInicio || null,
     intervaloAlmocoFim: almocoFim || null,
     fusoHorario: textoValido(d.fusoHorario, CONFIGURACAO_PADRAO.fusoHorario),
+    datasFechadas: Array.isArray(d.datasFechadas)
+      ? d.datasFechadas.filter((x) => typeof x === 'string')
+      : [...CONFIGURACAO_PADRAO.datasFechadas],
+    horariosPorData:
+      d.horariosPorData && typeof d.horariosPorData === 'object'
+        ? d.horariosPorData
+        : { ...CONFIGURACAO_PADRAO.horariosPorData },
+    horariosEspeciais: Array.isArray(d.horariosEspeciais)
+      ? d.horariosEspeciais
+      : CONFIGURACAO_PADRAO.horariosEspeciais.map((h) => ({ ...h })),
+  };
+}
+
+/**
+ * Expediente de um dia, na ordem: feriado fechado, horário por data,
+ * horário especial do mês/dia da semana e, por fim, o padrão.
+ * Devolve { aberto, aberturaMin, fechamentoMin, especial, motivo }.
+ */
+function expedienteDoDia(dia, config) {
+  if (!diaValido(dia)) return { aberto: false, motivo: 'Informe uma data válida.' };
+  if ((config.datasFechadas || []).includes(dia)) {
+    return {
+      aberto: false,
+      motivo: 'A barbearia não abre neste dia (feriado). Escolha outro dia.',
+    };
+  }
+  const porData = (config.horariosPorData || {})[dia];
+  const mes = Number(dia.slice(5, 7));
+  const especialSemana = (config.horariosEspeciais || []).find(
+    (h) => h && Number(h.mes) === mes && Number(h.diaSemana) === diaSemanaIso(dia),
+  );
+  const especial = porData || especialSemana || null;
+  if (!especial && !config.diasFuncionamento.includes(diaSemanaIso(dia))) {
+    return { aberto: false, motivo: 'A barbearia não funciona neste dia.' };
+  }
+  const aberturaMin = minutosDeHora(especial ? especial.abertura : config.abertura);
+  const fechamentoMin = minutosDeHora(
+    especial ? especial.fechamento : config.fechamento,
+  );
+  if (aberturaMin === null || fechamentoMin === null || fechamentoMin <= aberturaMin) {
+    return {
+      aberto: false,
+      motivo: 'Expediente não configurado. Tente novamente mais tarde.',
+    };
+  }
+  return {
+    aberto: true,
+    aberturaMin,
+    fechamentoMin,
+    especial: Boolean(especial),
+    aviso: especial
+      ? `Horário especial neste dia: atendimento das ${horaDeMinutos(aberturaMin)} ` +
+        `às ${horaDeMinutos(fechamentoMin)}.`
+      : null,
   };
 }
 
@@ -224,14 +291,10 @@ function validarDiaHora({ dia, hora, duracaoMinutos, config, agora }) {
   if (!diaValido(dia)) return 'Informe uma data válida.';
   const inicio = minutosDeHora(hora);
   if (inicio === null) return 'Informe um horário válido.';
-  if (!config.diasFuncionamento.includes(diaSemanaIso(dia))) {
-    return 'A barbearia não funciona neste dia.';
-  }
-  const abertura = minutosDeHora(config.abertura);
-  const fechamento = minutosDeHora(config.fechamento);
-  if (abertura === null || fechamento === null || fechamento <= abertura) {
-    return 'Expediente não configurado. Tente novamente mais tarde.';
-  }
+  const expediente = expedienteDoDia(dia, config);
+  if (!expediente.aberto) return expediente.motivo;
+  const abertura = expediente.aberturaMin;
+  const fechamento = expediente.fechamentoMin;
   if (inicio < abertura || inicio + duracaoMinutos > fechamento) {
     return 'Horário fora do expediente da barbearia.';
   }
@@ -255,10 +318,10 @@ function validarDiaHora({ dia, hora, duracaoMinutos, config, agora }) {
 
 function horariosLivres({ dia, duracaoMinutos, ocupados, config, agora }) {
   if (!diaValido(dia)) return [];
-  if (!config.diasFuncionamento.includes(diaSemanaIso(dia))) return [];
-  const abertura = minutosDeHora(config.abertura);
-  const fechamento = minutosDeHora(config.fechamento);
-  if (abertura === null || fechamento === null) return [];
+  const expediente = expedienteDoDia(dia, config);
+  if (!expediente.aberto) return [];
+  const abertura = expediente.aberturaMin;
+  const fechamento = expediente.fechamentoMin;
   if (diferencaDias(agora.dia, dia) < 0) return [];
   if (diferencaDias(agora.dia, dia) > config.antecedenciaMaximaDias) return [];
   const almoco = intervaloAlmoco(config);
@@ -838,6 +901,9 @@ async function dadosLanding(fs) {
       diasFuncionamento: config.diasFuncionamento,
       intervaloSlotMinutos: config.intervaloSlotMinutos,
       antecedenciaMaximaDias: config.antecedenciaMaximaDias,
+      datasFechadas: config.datasFechadas,
+      horariosPorData: config.horariosPorData,
+      horariosEspeciais: config.horariosEspeciais,
     },
   };
 }
@@ -863,12 +929,14 @@ async function disponibilidade(fs, params) {
     config,
     agora,
   });
+  const expediente = expedienteDoDia(dia, config);
   return {
     dia,
     barbeiroUid: barbeiro.uid,
     servicoId: servico.id,
     duracaoMinutos: servico.duracaoMinutos,
     horarios,
+    aviso: expediente.aberto ? expediente.aviso : expediente.motivo,
   };
 }
 
@@ -1091,6 +1159,11 @@ async function lembreteSolicitacoesPendentes(fs, token, projeto) {
   }
 }
 
+// Página de teste (landing integrada) servida em GET /teste.
+// Fonte editável: pagina-teste.html nesta pasta; ao alterar,
+// regenere esta constante com gerar-pagina.py.
+const PAGINA_TESTE_HTML = "<!DOCTYPE html>\n<html lang=\"pt-BR\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <meta name=\"robots\" content=\"noindex, nofollow\">\n  <meta name=\"description\" content=\"Solicite seu horário na Barbearia Anjo Negro: escolha o serviço, o barbeiro e o horário. Sem cadastro.\">\n  <title>Barbearia Anjo Negro — Agendar horário (teste)</title>\n  <style>\n:root {\n  --dourado: #d6ad55;\n  --fundo: #101010;\n  --cartao: #1c1c1c;\n  --borda: #3b3324;\n  --texto: #f5f0e6;\n  --texto-suave: rgba(245, 240, 230, 0.65);\n  --erro: #ff8a80;\n}\n\n* { box-sizing: border-box; }\n\nbody {\n  margin: 0;\n  background: radial-gradient(circle at top, #211a10 0, var(--fundo) 55%);\n  color: var(--texto);\n  font-family: system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif;\n  min-height: 100vh;\n}\n\n.pagina {\n  max-width: 640px;\n  margin: 0 auto;\n  padding: 32px 16px 48px;\n}\n\n.cabecalho { text-align: center; margin-bottom: 24px; }\n.somente-leitor {\n  position: absolute; width: 1px; height: 1px; overflow: hidden;\n  clip: rect(0 0 0 0); white-space: nowrap;\n}\n.logo {\n  display: block; width: 100%; height: auto;\n  border-radius: 16px; border: 1px solid var(--borda);\n  margin-bottom: 16px;\n}\n.subtitulo { color: var(--texto-suave); margin: 0 auto; max-width: 460px; line-height: 1.5; }\n\n.cartao {\n  background: var(--cartao);\n  border: 1px solid var(--borda);\n  border-radius: 16px;\n  padding: 20px;\n}\n.cartao.erro, .cartao.sucesso { text-align: center; }\n.sucesso .selo {\n  width: 56px; height: 56px; margin: 0 auto 12px;\n  border-radius: 50%; background: var(--dourado); color: #000;\n  font-size: 30px; font-weight: bold; line-height: 56px;\n}\n\n.passo { margin-bottom: 26px; }\n.passo h2 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }\n.passo h2 span {\n  background: var(--dourado); color: #000; border-radius: 50%;\n  width: 24px; height: 24px; line-height: 24px; text-align: center; font-size: 13px;\n}\n\n.opcoes { display: grid; gap: 10px; }\n.opcao {\n  text-align: left; width: 100%; cursor: pointer;\n  background: #141414; color: var(--texto);\n  border: 1px solid #383838; border-radius: 12px; padding: 12px 14px;\n  font: inherit;\n}\n.opcao:hover { border-color: var(--dourado); }\n.opcao.selecionada { border-color: var(--dourado); background: #2a2113; }\n.opcao .nome { font-weight: bold; display: block; }\n.opcao .detalhe { color: var(--texto-suave); font-size: 13px; display: block; margin-top: 2px; }\n.opcao .preco { color: var(--dourado); font-weight: bold; }\n\n.campo { display: block; margin-bottom: 14px; }\n.campo span { display: block; margin-bottom: 6px; color: var(--texto-suave); font-size: 13px; }\n.campo input, .campo textarea {\n  width: 100%; padding: 12px; border-radius: 12px;\n  border: 1px solid #383838; background: #141414; color: var(--texto);\n  font: inherit; color-scheme: dark;\n}\n.campo input:focus, .campo textarea:focus { outline: 2px solid var(--dourado); border-color: transparent; }\n\n.aviso { color: var(--texto-suave); font-size: 14px; }\n.horarios { display: flex; flex-wrap: wrap; gap: 8px; }\n.horario {\n  cursor: pointer; font: inherit; font-weight: bold;\n  background: #141414; color: var(--texto);\n  border: 1px solid #383838; border-radius: 999px; padding: 9px 16px;\n}\n.horario:hover { border-color: var(--dourado); }\n.horario.selecionado { background: var(--dourado); color: #000; border-color: var(--dourado); }\n\n.botao-principal {\n  width: 100%; padding: 15px; border: 0; border-radius: 12px;\n  background: var(--dourado); color: #000; font: inherit;\n  font-weight: bold; font-size: 16px; cursor: pointer;\n}\n.botao-principal:disabled { opacity: 0.55; cursor: wait; }\n.botao-secundario {\n  padding: 11px 18px; border-radius: 12px; cursor: pointer; font: inherit;\n  background: transparent; color: var(--dourado); border: 1px solid var(--dourado);\n}\n.nota { color: var(--texto-suave); font-size: 13px; text-align: center; }\n.erro-texto { color: var(--erro); }\n\n.aviso-teste { background:#2a2113; border:1px dashed var(--dourado); color:var(--dourado);\n  border-radius:12px; padding:10px 14px; text-align:center; font-size:14px; margin-bottom:16px; }\n  </style>\n</head>\n<body>\n  <main class=\"pagina\">\n    <p class=\"aviso-teste\">Página de teste — ainda não divulgar para clientes.</p>\n    <header class=\"cabecalho\">\n      <h1 class=\"somente-leitor\">Barbearia Anjo Negro</h1>\n      <img class=\"logo\" src=\"https://appgestaoburi-tech.github.io/anjo-negro-gestao/logo.svg\" alt=\"Barbearia Anjo Negro\" width=\"720\" height=\"300\">\n      <p class=\"subtitulo\">Escolha o serviço, o barbeiro e o horário. Sem cadastro: é só deixar seu nome e WhatsApp.</p>\n    </header>\n\n    <section id=\"carregando\" class=\"cartao\">\n      <p>Carregando serviços e barbeiros…</p>\n    </section>\n\n    <section id=\"erro-geral\" class=\"cartao erro\" hidden>\n      <p id=\"erro-geral-texto\"></p>\n      <button type=\"button\" id=\"tentar-novamente\" class=\"botao-secundario\">Tentar novamente</button>\n    </section>\n\n    <form id=\"formulario\" class=\"cartao\" hidden novalidate>\n      <div class=\"passo\">\n        <h2><span>1</span> Serviço</h2>\n        <div id=\"servicos\" class=\"opcoes\" role=\"radiogroup\" aria-label=\"Serviço\"></div>\n      </div>\n      <div class=\"passo\">\n        <h2><span>2</span> Barbeiro</h2>\n        <div id=\"barbeiros\" class=\"opcoes\" role=\"radiogroup\" aria-label=\"Barbeiro\"></div>\n      </div>\n      <div class=\"passo\">\n        <h2><span>3</span> Dia e horário</h2>\n        <label class=\"campo\">\n          <span>Dia</span>\n          <input type=\"date\" id=\"dia\" required>\n        </label>\n        <p id=\"horarios-aviso\" class=\"aviso\">Escolha o serviço, o barbeiro e o dia para ver os horários livres.</p>\n        <div id=\"horarios\" class=\"horarios\" role=\"radiogroup\" aria-label=\"Horário\"></div>\n      </div>\n      <div class=\"passo\">\n        <h2><span>4</span> Seus dados</h2>\n        <label class=\"campo\">\n          <span>Nome</span>\n          <input type=\"text\" id=\"nome\" autocomplete=\"name\" maxlength=\"80\" placeholder=\"Seu nome\" required>\n        </label>\n        <label class=\"campo\">\n          <span>WhatsApp (com DDD)</span>\n          <input type=\"tel\" id=\"telefone\" autocomplete=\"tel\" inputmode=\"tel\" maxlength=\"20\" placeholder=\"(13) 98765-4321\" required>\n        </label>\n        <label class=\"campo\">\n          <span>Observações (opcional)</span>\n          <textarea id=\"observacoes\" maxlength=\"300\" rows=\"2\" placeholder=\"Algum detalhe para o barbeiro?\"></textarea>\n        </label>\n      </div>\n      <p id=\"erro-formulario\" class=\"erro-texto\" role=\"alert\" hidden></p>\n      <button type=\"submit\" id=\"enviar\" class=\"botao-principal\">Solicitar horário</button>\n      <p class=\"nota\">Ao enviar, o horário fica reservado para você e a barbearia confirma em seguida.</p>\n    </form>\n\n    <section id=\"sucesso\" class=\"cartao sucesso\" hidden>\n      <div class=\"selo\" aria-hidden=\"true\">✓</div>\n      <h2>Pedido recebido!</h2>\n      <p id=\"sucesso-resumo\"></p>\n      <p>Seu horário está <strong>reservado</strong> e aguarda a confirmação da barbearia. Assim que aprovarmos, você fica sabendo.</p>\n      <button type=\"button\" id=\"novo-pedido\" class=\"botao-secundario\">Fazer outra solicitação</button>\n    </section>\n  </main>\n  <script>\n'use strict';\n\n(function () {\n  const config = window.ANJO_NEGRO_CONFIG || {};\n  const apiBase = '/api';\n\n  const estado = {\n    servicos: [],\n    barbeiros: [],\n    agenda: null,\n    servicoId: null,\n    barbeiroUid: null,\n    dia: '',\n    hora: null,\n  };\n\n  const el = (id) => document.getElementById(id);\n  const carregando = el('carregando');\n  const erroGeral = el('erro-geral');\n  const formulario = el('formulario');\n  const sucesso = el('sucesso');\n\n  function precoTexto(servico) {\n    const valor = (servico.precoCentavos / 100).toLocaleString('pt-BR', {\n      style: 'currency',\n      currency: 'BRL',\n    });\n    return servico.aPartir ? `a partir de ${valor}` : valor;\n  }\n\n  async function chamarApi(caminho, opcoes) {\n    const resposta = await fetch(`${apiBase}${caminho}`, {\n      headers: { 'Content-Type': 'application/json' },\n      ...opcoes,\n    });\n    let dados = {};\n    try {\n      dados = await resposta.json();\n    } catch (_) {\n      // Resposta sem JSON: usa a mensagem genérica abaixo.\n    }\n    if (!resposta.ok) {\n      throw new Error(dados.erro || 'Algo deu errado. Tente novamente.');\n    }\n    return dados;\n  }\n\n  function botaoOpcao({ titulo, detalhe, selecionada, aoClicar }) {\n    const botao = document.createElement('button');\n    botao.type = 'button';\n    botao.className = `opcao${selecionada ? ' selecionada' : ''}`;\n    botao.setAttribute('role', 'radio');\n    botao.setAttribute('aria-checked', selecionada ? 'true' : 'false');\n    const nome = document.createElement('span');\n    nome.className = 'nome';\n    nome.textContent = titulo;\n    botao.appendChild(nome);\n    if (detalhe) {\n      const extra = document.createElement('span');\n      extra.className = 'detalhe';\n      extra.textContent = detalhe;\n      botao.appendChild(extra);\n    }\n    botao.addEventListener('click', aoClicar);\n    return botao;\n  }\n\n  function desenharServicos() {\n    const caixa = el('servicos');\n    caixa.innerHTML = '';\n    for (const servico of estado.servicos) {\n      caixa.appendChild(\n        botaoOpcao({\n          titulo: servico.nome,\n          detalhe: `${precoTexto(servico)} • ${servico.duracaoMinutos} min`,\n          selecionada: estado.servicoId === servico.id,\n          aoClicar: () => {\n            estado.servicoId = servico.id;\n            estado.hora = null;\n            desenharServicos();\n            atualizarHorarios();\n          },\n        }),\n      );\n    }\n  }\n\n  function desenharBarbeiros() {\n    const caixa = el('barbeiros');\n    caixa.innerHTML = '';\n    for (const barbeiro of estado.barbeiros) {\n      caixa.appendChild(\n        botaoOpcao({\n          titulo: barbeiro.nome,\n          detalhe: '',\n          selecionada: estado.barbeiroUid === barbeiro.uid,\n          aoClicar: () => {\n            estado.barbeiroUid = barbeiro.uid;\n            estado.hora = null;\n            desenharBarbeiros();\n            atualizarHorarios();\n          },\n        }),\n      );\n    }\n  }\n\n  function desenharHorarios(horarios) {\n    const caixa = el('horarios');\n    caixa.innerHTML = '';\n    for (const hora of horarios) {\n      const botao = document.createElement('button');\n      botao.type = 'button';\n      botao.className = `horario${estado.hora === hora ? ' selecionado' : ''}`;\n      botao.textContent = hora;\n      botao.setAttribute('role', 'radio');\n      botao.setAttribute('aria-checked', estado.hora === hora ? 'true' : 'false');\n      botao.addEventListener('click', () => {\n        estado.hora = hora;\n        desenharHorarios(horarios);\n      });\n      caixa.appendChild(botao);\n    }\n  }\n\n  async function atualizarHorarios() {\n    const aviso = el('horarios-aviso');\n    if (!estado.servicoId || !estado.barbeiroUid || !estado.dia) {\n      aviso.textContent =\n        'Escolha o serviço, o barbeiro e o dia para ver os horários livres.';\n      desenharHorarios([]);\n      return;\n    }\n    aviso.textContent = 'Buscando horários livres…';\n    desenharHorarios([]);\n    try {\n      const params = new URLSearchParams({\n        barbeiroUid: estado.barbeiroUid,\n        dia: estado.dia,\n        servicoId: estado.servicoId,\n      });\n      const dados = await chamarApi(`/landing/disponibilidade?${params}`);\n      if (dados.horarios.length === 0) {\n        aviso.textContent =\n          dados.aviso ||\n          'Nenhum horário livre neste dia. Tente outro dia ou outro barbeiro.';\n      } else {\n        aviso.textContent = dados.aviso\n          ? dados.aviso + ' Horários livres:'\n          : 'Horários livres:';\n      }\n      desenharHorarios(dados.horarios);\n    } catch (e) {\n      aviso.textContent = e.message;\n    }\n  }\n\n  function definirLimitesDoDia() {\n    const campoDia = el('dia');\n    const hoje = new Date();\n    const iso = (d) =>\n      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;\n    campoDia.min = iso(hoje);\n    const maximo = new Date(hoje);\n    maximo.setDate(maximo.getDate() + (estado.agenda?.antecedenciaMaximaDias || 30));\n    campoDia.max = iso(maximo);\n  }\n\n  async function carregar() {\n    carregando.hidden = false;\n    erroGeral.hidden = true;\n    formulario.hidden = true;\n    sucesso.hidden = true;\n    try {\n      const dados = await chamarApi('/landing/dados');\n      estado.servicos = dados.servicos || [];\n      estado.barbeiros = dados.barbeiros || [];\n      estado.agenda = dados.agenda || null;\n      if (estado.servicos.length === 0 || estado.barbeiros.length === 0) {\n        throw new Error(\n          'O agendamento online está indisponível no momento. Tente mais tarde.',\n        );\n      }\n      desenharServicos();\n      desenharBarbeiros();\n      definirLimitesDoDia();\n      carregando.hidden = true;\n      formulario.hidden = false;\n    } catch (e) {\n      carregando.hidden = true;\n      el('erro-geral-texto').textContent = e.message;\n      erroGeral.hidden = false;\n    }\n  }\n\n  el('tentar-novamente').addEventListener('click', carregar);\n  el('dia').addEventListener('change', (evento) => {\n    estado.dia = evento.target.value;\n    estado.hora = null;\n    atualizarHorarios();\n  });\n\n  formulario.addEventListener('submit', async (evento) => {\n    evento.preventDefault();\n    const erro = el('erro-formulario');\n    const enviar = el('enviar');\n    erro.hidden = true;\n\n    const nome = el('nome').value.trim();\n    const telefone = el('telefone').value.trim();\n    const faltando = !estado.servicoId\n      ? 'Escolha um serviço.'\n      : !estado.barbeiroUid\n        ? 'Escolha um barbeiro.'\n        : !estado.dia\n          ? 'Escolha o dia.'\n          : !estado.hora\n            ? 'Escolha um horário livre.'\n            : nome.length < 2\n              ? 'Informe seu nome.'\n              : telefone.replace(/\\D/g, '').length < 10\n                ? 'Informe um WhatsApp válido com DDD.'\n                : null;\n    if (faltando) {\n      erro.textContent = faltando;\n      erro.hidden = false;\n      return;\n    }\n\n    enviar.disabled = true;\n    enviar.textContent = 'Enviando…';\n    try {\n      const dados = await chamarApi('/landing/solicitacoes', {\n        method: 'POST',\n        body: JSON.stringify({\n          nome,\n          telefone,\n          servicoId: estado.servicoId,\n          barbeiroUid: estado.barbeiroUid,\n          dia: estado.dia,\n          hora: estado.hora,\n          observacoes: el('observacoes').value.trim(),\n        }),\n      });\n      const [ano, mes, dia] = dados.dia.split('-');\n      el('sucesso-resumo').textContent =\n        `${dados.servicoNome} com ${dados.barbeiroNome}, ` +\n        `${dia}/${mes}/${ano} às ${dados.hora}.`;\n      formulario.hidden = true;\n      sucesso.hidden = false;\n      sucesso.scrollIntoView({ behavior: 'smooth' });\n    } catch (e) {\n      erro.textContent = e.message;\n      erro.hidden = false;\n      // Se o horário foi ocupado no meio do caminho, recarrega a grade.\n      estado.hora = null;\n      atualizarHorarios();\n    } finally {\n      enviar.disabled = false;\n      enviar.textContent = 'Solicitar horário';\n    }\n  });\n\n  el('novo-pedido').addEventListener('click', () => {\n    estado.hora = null;\n    el('observacoes').value = '';\n    sucesso.hidden = true;\n    formulario.hidden = false;\n    atualizarHorarios();\n  });\n\n  carregar();\n})();\n\n  </script>\n</body>\n</html>\n";
+
 // =====================================================================
 // HTTP: CORS, roteamento e respostas
 // =====================================================================
@@ -1138,6 +1211,19 @@ async function tratarRequisicao(request, env) {
       // Só para conferir que o Worker está no ar; não expõe dado nenhum.
       return responderJson(200, { ok: true, servico: 'landing-agendamento' }, cors);
     }
+    if (caminho === '/teste' && request.method === 'GET') {
+      // Página de teste da landing integrada, no mesmo endereço do
+      // servidor (sem CORS). Não divulgada aos clientes; a página
+      // pelo WhatsApp continua sendo a oficial até o teste fechar.
+      return new Response(PAGINA_TESTE_HTML, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+        },
+      });
+    }
     const rotas = ['/landing/dados', '/landing/disponibilidade', '/landing/solicitacoes'];
     if (!rotas.includes(caminho)) throw new ErroHttp(404, 'Rota não encontrada.');
 
@@ -1168,19 +1254,13 @@ async function tratarRequisicao(request, env) {
       return responderJson(e.status, { erro: e.message }, cors);
     }
     registrarErro(`api ${request.method} ${caminho}`, e);
-    const corpo = { erro: 'Não foi possível concluir agora. Tente novamente em instantes.' };
-    // Diagnóstico temporário e seguro (só GET /landing/dados): devolve
-    // apenas o código da etapa e, se houver, HTTP/código público do
-    // Google. Nunca segredo, mensagem detalhada ou corpo de resposta.
-    if (caminho === '/landing/dados' && request.method === 'GET') {
-      corpo.etapa = (e && e.etapa) || 'desconhecida';
-      const d = (e && e.detalhes) || {};
-      if (Number.isInteger(d.httpStatus)) corpo.httpStatus = d.httpStatus;
-      if (typeof d.codigoErro === 'string' && /^[A-Za-z0-9_.-]{1,60}$/.test(d.codigoErro)) {
-        corpo.codigoErro = d.codigoErro;
-      }
-    }
-    return responderJson(500, corpo, cors);
+    // A etapa do erro fica só no log (registrarErro); a resposta ao
+    // cliente é genérica, sem detalhe interno.
+    return responderJson(
+      500,
+      { erro: 'Não foi possível concluir agora. Tente novamente em instantes.' },
+      cors,
+    );
   }
 }
 
@@ -1210,6 +1290,7 @@ export const __test = {
   diaValido,
   validarDiaHora,
   horariosLivres,
+  expedienteDoDia,
   normalizarTelefone,
   validarNomeTelefone,
   partesAgora,
