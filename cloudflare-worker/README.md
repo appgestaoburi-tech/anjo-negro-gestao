@@ -15,3 +15,5 @@ Diretório raiz da compilação no Cloudflare: `cloudflare-worker`.
 Secret cadastrado no cofre; esta linha dispara a reimplantação.
 
 Secret recadastrado com o arquivo inteiro; nova reimplantação para teste.
+
+Secret apagado e recadastrado em Produção; reimplantação para novo teste.
