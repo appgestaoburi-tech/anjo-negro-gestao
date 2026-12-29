@@ -1,0 +1,14 @@
+# Servidor de teste da landing integrada — Barbearia Anjo Negro.
+# O segredo FIREBASE_SERVICE_ACCOUNT_JSON fica só no painel do
+# Cloudflare (Variables and Secrets), nunca neste repositório.
+
+name = "anjo-negro-landing-teste"
+main = "worker.js"
+compatibility_date = "2026-12-29"
+workers_dev = true
+
+[vars]
+ORIGENS_PERMITIDAS = "https://appgestaoburi-tech.github.io"
+
+[triggers]
+crons = ["*/30 * * * *"]
