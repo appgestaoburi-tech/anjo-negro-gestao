@@ -1,0 +1,11 @@
+# Servidor Cloudflare — landing integrada (teste)
+
+Worker `anjo-negro-landing-teste`: recebe as solicitações da página de
+agendamento, confere os horários livres no Firestore, guarda o pedido
+como pendente para aprovação manual e envia notificação e lembrete.
+
+- `worker.js` — código do servidor (arquivo único, sem dependências)
+- `wrangler.toml` — configuração de implantação e do lembrete a cada 30 min
+
+A chave de acesso ao Firebase fica só como secret no painel do
+Cloudflare (`FIREBASE_SERVICE_ACCOUNT_JSON`), nunca neste repositório.
