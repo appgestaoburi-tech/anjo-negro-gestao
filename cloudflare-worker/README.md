@@ -13,3 +13,5 @@ Cloudflare (`FIREBASE_SERVICE_ACCOUNT_JSON`), nunca neste repositório.
 Diretório raiz da compilação no Cloudflare: `cloudflare-worker`.
 
 Secret cadastrado no cofre; esta linha dispara a reimplantação.
+
+Secret recadastrado com o arquivo inteiro; nova reimplantação para teste.
