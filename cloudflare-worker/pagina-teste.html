@@ -131,6 +131,11 @@ body {
   padding: 11px 18px; border-radius: 12px; cursor: pointer; font: inherit;
   background: transparent; color: var(--dourado); border: 1px solid var(--dourado);
 }
+.botao-whatsapp {
+  display: block; padding: 15px; border-radius: 12px; text-align: center;
+  background: #25d366; color: #06351b; font-weight: bold; font-size: 16px;
+  text-decoration: none;
+}
 .nota { color: var(--texto-suave); font-size: 13px; text-align: center; line-height: 1.5; }
 .erro-texto { color: var(--erro); line-height: 1.5; }
 .aviso-teste { background:#2a2113; border:1px dashed var(--dourado); color:var(--dourado);
@@ -222,7 +227,10 @@ body {
       <div class="selo" aria-hidden="true">✓</div>
       <h2>Pedido recebido!</h2>
       <p id="sucesso-resumo"></p>
-      <p>Seu horário está <strong>reservado</strong> e aguarda a aprovação da barbearia. Assim que aprovarmos, você fica sabendo pelo WhatsApp. Se precisar mudar algo, é só chamar a gente por lá.</p>
+      <p>Seu horário está <strong>reservado</strong> e aguarda a aprovação da barbearia. Para agilizar, peça a confirmação direto no nosso WhatsApp:</p>
+      <p>
+        <a id="confirmar-whatsapp" class="botao-whatsapp" href="https://wa.me/5513992004145" target="_blank" rel="noopener">Solicitar confirmação no WhatsApp</a>
+      </p>
       <button type="button" id="novo-pedido" class="botao-secundario">Fazer outra solicitação</button>
     </section>
   </main>
@@ -600,6 +608,12 @@ body {
       });
       el('sucesso-resumo').textContent =
         `${dados.servicoNome} com ${dados.barbeiroNome}, ${diaTexto(dados.dia)} às ${dados.hora}.`;
+      const mensagemWhatsApp =
+        `Olá! Sou ${el('nome').value.trim()}. Acabei de solicitar um horário pelo site: ` +
+        `${dados.servicoNome} com ${dados.barbeiroNome}, ${diaTexto(dados.dia)} às ${dados.hora}. ` +
+        'Podem confirmar, por favor?';
+      el('confirmar-whatsapp').href =
+        `https://wa.me/5513992004145?text=${encodeURIComponent(mensagemWhatsApp)}`;
       formulario.hidden = true;
       sucesso.hidden = false;
       sucesso.scrollIntoView({ behavior: 'smooth' });
