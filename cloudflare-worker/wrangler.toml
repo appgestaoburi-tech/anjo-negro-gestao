@@ -12,3 +12,9 @@ ORIGENS_PERMITIDAS = "https://appgestaoburi-tech.github.io"
 
 [triggers]
 crons = ["*/30 * * * *"]
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
