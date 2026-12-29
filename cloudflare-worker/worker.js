@@ -42,6 +42,41 @@ class ErroHttp extends Error {
   }
 }
 
+// Erro interno com a etapa onde falhou, para diagnóstico no log do
+// Cloudflare. NUNCA carrega segredo, chave ou corpo de resposta do
+// Google — só etapa, código HTTP e código de erro público (ex.:
+// "invalid_grant", "PERMISSION_DENIED").
+class ErroDiagnostico extends Error {
+  constructor(etapa, mensagem, detalhes = {}) {
+    super(mensagem);
+    this.etapa = etapa;
+    this.detalhes = detalhes;
+  }
+}
+
+function mensagemSegura(e) {
+  const texto = String((e && e.message) || e || 'erro desconhecido')
+    .replace(/-----BEGIN[\s\S]*?-----END[^-]*-----/g, '[chave omitida]')
+    .replace(/Bearer\s+\S+/gi, 'Bearer [omitido]')
+    .replace(/[A-Za-z0-9+/=_-]{80,}/g, '[trecho longo omitido]');
+  return texto.slice(0, 200);
+}
+
+// Uma única string JSON: o Observability não serializa objeto Error
+// passado como segundo argumento do console.error.
+function registrarErro(contexto, e) {
+  console.error(
+    JSON.stringify({
+      diag: 'landing-agendamento',
+      contexto,
+      etapa: (e && e.etapa) || 'desconhecida',
+      nome: (e && e.name) || 'Error',
+      mensagem: mensagemSegura(e),
+      ...((e && e.detalhes) || {}),
+    }),
+  );
+}
+
 // =====================================================================
 // Lógica de agenda (portada de functions/src/agenda.js, sem Firebase)
 // Expediente: seg–sáb 09:00–20:00, domingo fechado, slots de 30 min,
@@ -334,16 +369,27 @@ let cacheToken = null; // { token, expiraEmMs, email }
 async function obterToken(env) {
   const bruto = env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!bruto) {
-    throw new Error('Secret FIREBASE_SERVICE_ACCOUNT_JSON não cadastrado.');
+    throw new ErroDiagnostico(
+      'segredo-ausente',
+      'Secret FIREBASE_SERVICE_ACCOUNT_JSON não cadastrado.',
+    );
   }
   let conta;
   try {
     conta = typeof bruto === 'string' ? JSON.parse(bruto) : bruto;
   } catch {
-    throw new Error('Secret FIREBASE_SERVICE_ACCOUNT_JSON não é um JSON válido.');
+    throw new ErroDiagnostico(
+      'parse-segredo',
+      'Secret FIREBASE_SERVICE_ACCOUNT_JSON não é um JSON válido.',
+      { tamanhoSegredo: typeof bruto === 'string' ? bruto.length : -1 },
+    );
   }
   if (!conta.client_email || !conta.private_key || !conta.project_id) {
-    throw new Error('JSON da conta de serviço incompleto.');
+    throw new ErroDiagnostico('segredo-incompleto', 'JSON da conta de serviço incompleto.', {
+      temClientEmail: Boolean(conta.client_email),
+      temPrivateKey: Boolean(conta.private_key),
+      temProjectId: Boolean(conta.project_id),
+    });
   }
   const agoraMs = Date.now();
   if (
@@ -353,18 +399,43 @@ async function obterToken(env) {
   ) {
     return { token: cacheToken.token, projeto: conta.project_id };
   }
-  const jwt = await assinarJwt(conta, Math.floor(agoraMs / 1000));
-  const resposta = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body:
-      'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer' +
-      `&assertion=${encodeURIComponent(jwt)}`,
-  });
+  let jwt;
+  try {
+    jwt = await assinarJwt(conta, Math.floor(agoraMs / 1000));
+  } catch (e) {
+    throw new ErroDiagnostico('jwt-assinatura', `Falha ao assinar o JWT: ${mensagemSegura(e)}`);
+  }
+  let resposta;
+  try {
+    resposta = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body:
+        'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer' +
+        `&assertion=${encodeURIComponent(jwt)}`,
+    });
+  } catch (e) {
+    throw new ErroDiagnostico('oauth-rede', `Falha de rede no OAuth2: ${mensagemSegura(e)}`);
+  }
   if (!resposta.ok) {
-    throw new Error(`OAuth2 recusou a conta de serviço (HTTP ${resposta.status}).`);
+    // Só o código público do erro (ex.: invalid_grant); nunca o corpo todo.
+    let codigo = null;
+    try {
+      const corpoErro = await resposta.json();
+      codigo = corpoErro && typeof corpoErro.error === 'string' ? corpoErro.error : null;
+    } catch {
+      codigo = null;
+    }
+    throw new ErroDiagnostico(
+      'oauth-http',
+      `OAuth2 recusou a conta de serviço (HTTP ${resposta.status}).`,
+      { httpStatus: resposta.status, codigoErro: codigo },
+    );
   }
   const dados = await resposta.json();
+  if (!dados.access_token) {
+    throw new ErroDiagnostico('oauth-resposta', 'OAuth2 respondeu sem access_token.');
+  }
   cacheToken = {
     token: dados.access_token,
     expiraEmMs: agoraMs + (Number(dados.expires_in) || 3600) * 1000,
@@ -448,6 +519,18 @@ function montarConsulta(colecao, filtros, limite) {
   return consulta;
 }
 
+function erroFirestore(etapa, operacao, r) {
+  const codigo =
+    r.corpo && r.corpo.error && typeof r.corpo.error.status === 'string'
+      ? r.corpo.error.status
+      : null;
+  return new ErroDiagnostico(
+    etapa,
+    `Firestore ${operacao} HTTP ${r.status}.`,
+    { httpStatus: r.status, codigoErro: codigo },
+  );
+}
+
 class FirestoreRest {
   constructor(token, projeto) {
     this.token = token;
@@ -459,14 +542,22 @@ class FirestoreRest {
   }
 
   async chamar(caminho, opcoes = {}) {
-    const resposta = await fetch(`${this.base}${caminho}`, {
-      ...opcoes,
-      headers: {
-        Authorization: `Bearer ${this.token}`,
-        'Content-Type': 'application/json',
-        ...(opcoes.headers || {}),
-      },
-    });
+    let resposta;
+    try {
+      resposta = await fetch(`${this.base}${caminho}`, {
+        ...opcoes,
+        headers: {
+          Authorization: `Bearer ${this.token}`,
+          'Content-Type': 'application/json',
+          ...(opcoes.headers || {}),
+        },
+      });
+    } catch (e) {
+      throw new ErroDiagnostico(
+        'firestore-rede',
+        `Falha de rede no Firestore: ${mensagemSegura(e)}`,
+      );
+    }
     const texto = await resposta.text();
     let corpo = null;
     try {
@@ -482,7 +573,7 @@ class FirestoreRest {
     const qs = transacao ? `?transaction=${encodeURIComponent(transacao)}` : '';
     const r = await this.chamar(`/${colecao}/${encodeURIComponent(id)}${qs}`);
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error(`Firestore GET ${colecao} HTTP ${r.status}.`);
+    if (!r.ok) throw erroFirestore('firestore-get', colecao, r);
     return {
       id: idDoNome(r.corpo.name),
       dados: decodificarCampos(r.corpo.fields),
@@ -498,7 +589,7 @@ class FirestoreRest {
       method: 'POST',
       body: JSON.stringify(corpo),
     });
-    if (!r.ok) throw new Error(`Firestore runQuery ${colecao} HTTP ${r.status}.`);
+    if (!r.ok) throw erroFirestore('firestore-runquery', colecao, r);
     const docs = [];
     for (const item of Array.isArray(r.corpo) ? r.corpo : []) {
       if (!item.document) continue;
@@ -517,7 +608,7 @@ class FirestoreRest {
       body: JSON.stringify({ options: { readWrite: {} } }),
     });
     if (!r.ok || !r.corpo.transaction) {
-      throw new Error(`Firestore beginTransaction HTTP ${r.status}.`);
+      throw erroFirestore('firestore-transacao', 'beginTransaction', r);
     }
     return r.corpo.transaction;
   }
@@ -940,7 +1031,7 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto) {
   try {
     await enviarPushPendentes(fs, token, projeto, novoId, dados, false);
   } catch (e) {
-    console.error('Falha ao enviar push da nova solicitação.', e);
+    registrarErro('push-nova-solicitacao', e);
   }
 
   return {
@@ -995,7 +1086,7 @@ async function lembreteSolicitacoesPendentes(fs, token, projeto) {
     try {
       await enviarPushPendentes(fs, token, projeto, doc.id, doc.dados, true);
     } catch (e) {
-      console.error('Falha ao enviar lembrete de solicitação pendente.', e);
+      registrarErro('lembrete-pendente', e);
     }
   }
 }
@@ -1076,7 +1167,7 @@ async function tratarRequisicao(request, env) {
     if (e instanceof ErroHttp) {
       return responderJson(e.status, { erro: e.message }, cors);
     }
-    console.error('Erro inesperado na API da landing page.', e);
+    registrarErro(`api ${request.method} ${caminho}`, e);
     return responderJson(
       500,
       { erro: 'Não foi possível concluir agora. Tente novamente em instantes.' },
@@ -1090,9 +1181,13 @@ export default {
     return tratarRequisicao(request, env);
   },
   async scheduled(event, env, ctx) {
-    const { token, projeto } = await obterToken(env);
-    const fs = new FirestoreRest(token, projeto);
-    ctx.waitUntil(lembreteSolicitacoesPendentes(fs, token, projeto));
+    try {
+      const { token, projeto } = await obterToken(env);
+      const fs = new FirestoreRest(token, projeto);
+      ctx.waitUntil(lembreteSolicitacoesPendentes(fs, token, projeto));
+    } catch (e) {
+      registrarErro('cron-lembrete', e);
+    }
   },
 };
 
