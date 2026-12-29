@@ -14,7 +14,9 @@ worker = pasta / "worker.js"
 texto = worker.read_text()
 novo = re.sub(
     r"const PAGINA_TESTE_HTML = .*?;\n",
-    "const PAGINA_TESTE_HTML = " + json.dumps(html, ensure_ascii=False) + ";\n",
+    # Função como substituição: sem ela, o re.sub interpreta os \n do
+    # JSON como quebras de linha reais e quebra a constante.
+    lambda _: "const PAGINA_TESTE_HTML = " + json.dumps(html, ensure_ascii=False) + ";\n",
     texto,
     count=1,
     flags=re.S,

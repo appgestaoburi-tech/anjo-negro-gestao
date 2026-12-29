@@ -517,4 +517,11 @@ test('página de teste em /teste, sem dados e com noindex', async () => {
   assert.match(html, /Barbearia Anjo Negro/);
   assert.match(html, /Página de teste/);
   assert.match(html, /\/api/);
+  // Fluxo por etapas: recepção com nome/WhatsApp primeiro, depois
+  // serviço, barbeiro (agenda própria), dia/horário e confirmação.
+  assert.match(html, /Etapa 1 de 5/);
+  assert.match(html, /Seja bem-vindo/);
+  assert.match(html, /data-etapa="5"/);
+  assert.match(html, /sua própria agenda/);
+  assert.match(html, /Confirmar solicitação/);
 });

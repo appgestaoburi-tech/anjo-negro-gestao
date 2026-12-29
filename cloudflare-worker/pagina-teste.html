@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="description" content="Solicite seu horário na Barbearia Anjo Negro: escolha o serviço, o barbeiro e o horário. Sem cadastro.">
+  <meta name="description" content="Solicite seu horário na Barbearia Anjo Negro em poucos passos: seus dados, serviço, barbeiro e horário. Sem cadastro.">
   <title>Barbearia Anjo Negro — Agendar horário (teste)</title>
   <style>
 :root {
@@ -16,9 +16,7 @@
   --texto-suave: rgba(245, 240, 230, 0.65);
   --erro: #ff8a80;
 }
-
 * { box-sizing: border-box; }
-
 body {
   margin: 0;
   background: radial-gradient(circle at top, #211a10 0, var(--fundo) 55%);
@@ -26,30 +24,19 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
 }
-
-.pagina {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 32px 16px 48px;
-}
-
-.cabecalho { text-align: center; margin-bottom: 24px; }
+.pagina { max-width: 560px; margin: 0 auto; padding: 24px 16px 40px; }
+.cabecalho { text-align: center; margin-bottom: 18px; }
 .somente-leitor {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 .logo {
   display: block; width: 100%; height: auto;
-  border-radius: 16px; border: 1px solid var(--borda);
-  margin-bottom: 16px;
+  border-radius: 16px; border: 1px solid var(--borda); margin-bottom: 14px;
 }
-.subtitulo { color: var(--texto-suave); margin: 0 auto; max-width: 460px; line-height: 1.5; }
-
 .cartao {
-  background: var(--cartao);
-  border: 1px solid var(--borda);
-  border-radius: 16px;
-  padding: 20px;
+  background: var(--cartao); border: 1px solid var(--borda);
+  border-radius: 16px; padding: 20px;
 }
 .cartao.erro, .cartao.sucesso { text-align: center; }
 .sucesso .selo {
@@ -57,59 +44,95 @@ body {
   border-radius: 50%; background: var(--dourado); color: #000;
   font-size: 30px; font-weight: bold; line-height: 56px;
 }
-
-.passo { margin-bottom: 26px; }
-.passo h2 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
-.passo h2 span {
-  background: var(--dourado); color: #000; border-radius: 50%;
-  width: 24px; height: 24px; line-height: 24px; text-align: center; font-size: 13px;
+.progresso { margin-bottom: 20px; }
+.progresso-texto {
+  display: flex; justify-content: space-between; gap: 8px;
+  color: var(--texto-suave); font-size: 13px; margin-bottom: 8px;
 }
-
+.progresso-texto strong { color: var(--dourado); }
+.progresso-trilha { display: flex; gap: 6px; }
+.progresso-trilha span { flex: 1; height: 5px; border-radius: 999px; background: #383838; }
+.progresso-trilha span.feita { background: var(--dourado); }
+.etapa h2 { font-size: 21px; margin: 0 0 6px; line-height: 1.3; }
+.etapa .explicacao { color: var(--texto-suave); margin: 0 0 18px; line-height: 1.5; font-size: 15px; }
 .opcoes { display: grid; gap: 10px; }
+.categoria {
+  color: var(--dourado); font-size: 13px; font-weight: bold;
+  text-transform: uppercase; letter-spacing: 0.06em; margin: 14px 0 2px;
+}
+.categoria:first-child { margin-top: 0; }
 .opcao {
   text-align: left; width: 100%; cursor: pointer;
   background: #141414; color: var(--texto);
-  border: 1px solid #383838; border-radius: 12px; padding: 12px 14px;
-  font: inherit;
+  border: 1px solid #383838; border-radius: 12px; padding: 14px;
+  font: inherit; display: flex; justify-content: space-between; align-items: center; gap: 12px;
 }
 .opcao:hover { border-color: var(--dourado); }
 .opcao.selecionada { border-color: var(--dourado); background: #2a2113; }
 .opcao .nome { font-weight: bold; display: block; }
 .opcao .detalhe { color: var(--texto-suave); font-size: 13px; display: block; margin-top: 2px; }
-.opcao .preco { color: var(--dourado); font-weight: bold; }
-
+.opcao .preco { color: var(--dourado); font-weight: bold; white-space: nowrap; text-align: right; }
+.opcao .preco small { display: block; color: var(--texto-suave); font-weight: normal; font-size: 12px; margin-top: 2px; }
 .campo { display: block; margin-bottom: 14px; }
-.campo span { display: block; margin-bottom: 6px; color: var(--texto-suave); font-size: 13px; }
+.campo > span { display: block; margin-bottom: 6px; color: var(--texto-suave); font-size: 13px; }
 .campo input, .campo textarea {
-  width: 100%; padding: 12px; border-radius: 12px;
+  width: 100%; padding: 14px 12px; border-radius: 12px;
   border: 1px solid #383838; background: #141414; color: var(--texto);
-  font: inherit; color-scheme: dark;
+  font: inherit; font-size: 16px; color-scheme: dark;
 }
 .campo input:focus, .campo textarea:focus { outline: 2px solid var(--dourado); border-color: transparent; }
-
-.aviso { color: var(--texto-suave); font-size: 14px; }
+.dias {
+  display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px;
+  margin-bottom: 6px; -webkit-overflow-scrolling: touch;
+}
+.dia-chip {
+  flex: 0 0 auto; cursor: pointer; font: inherit; text-align: center;
+  background: #141414; color: var(--texto);
+  border: 1px solid #383838; border-radius: 12px; padding: 9px 12px; min-width: 64px;
+}
+.dia-chip small { display: block; color: var(--texto-suave); font-size: 12px; text-transform: capitalize; }
+.dia-chip strong { display: block; font-size: 16px; margin-top: 2px; }
+.dia-chip.selecionado { background: var(--dourado); color: #000; border-color: var(--dourado); }
+.dia-chip.selecionado small { color: rgba(0, 0, 0, 0.65); }
+.aviso { color: var(--texto-suave); font-size: 14px; line-height: 1.5; }
 .horarios { display: flex; flex-wrap: wrap; gap: 8px; }
 .horario {
   cursor: pointer; font: inherit; font-weight: bold;
   background: #141414; color: var(--texto);
-  border: 1px solid #383838; border-radius: 999px; padding: 9px 16px;
+  border: 1px solid #383838; border-radius: 999px; padding: 10px 16px;
 }
 .horario:hover { border-color: var(--dourado); }
 .horario.selecionado { background: var(--dourado); color: #000; border-color: var(--dourado); }
-
+.resumo { display: grid; gap: 0; margin-bottom: 16px; }
+.resumo-linha {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 0; border-bottom: 1px solid #2c2c2c;
+}
+.resumo-linha:last-child { border-bottom: 0; }
+.resumo-linha .rotulo { color: var(--texto-suave); font-size: 13px; display: block; }
+.resumo-linha .valor { font-weight: bold; display: block; margin-top: 2px; }
+.resumo-linha button {
+  background: none; border: 0; color: var(--dourado); font: inherit;
+  font-size: 14px; cursor: pointer; padding: 6px 2px; white-space: nowrap;
+}
+.navegacao { display: flex; gap: 10px; margin-top: 22px; position: sticky; bottom: 12px; }
 .botao-principal {
-  width: 100%; padding: 15px; border: 0; border-radius: 12px;
+  flex: 1; padding: 15px; border: 0; border-radius: 12px;
   background: var(--dourado); color: #000; font: inherit;
   font-weight: bold; font-size: 16px; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 .botao-principal:disabled { opacity: 0.55; cursor: wait; }
+.botao-voltar {
+  padding: 15px 18px; border-radius: 12px; cursor: pointer; font: inherit;
+  background: #141414; color: var(--texto); border: 1px solid #383838;
+}
 .botao-secundario {
   padding: 11px 18px; border-radius: 12px; cursor: pointer; font: inherit;
   background: transparent; color: var(--dourado); border: 1px solid var(--dourado);
 }
-.nota { color: var(--texto-suave); font-size: 13px; text-align: center; }
-.erro-texto { color: var(--erro); }
-
+.nota { color: var(--texto-suave); font-size: 13px; text-align: center; line-height: 1.5; }
+.erro-texto { color: var(--erro); line-height: 1.5; }
 .aviso-teste { background:#2a2113; border:1px dashed var(--dourado); color:var(--dourado);
   border-radius:12px; padding:10px 14px; text-align:center; font-size:14px; margin-bottom:16px; }
   </style>
@@ -120,61 +143,86 @@ body {
     <header class="cabecalho">
       <h1 class="somente-leitor">Barbearia Anjo Negro</h1>
       <img class="logo" src="https://appgestaoburi-tech.github.io/anjo-negro-gestao/logo.svg" alt="Barbearia Anjo Negro" width="720" height="300">
-      <p class="subtitulo">Escolha o serviço, o barbeiro e o horário. Sem cadastro: é só deixar seu nome e WhatsApp.</p>
     </header>
-
-    <section id="carregando" class="cartao">
-      <p>Carregando serviços e barbeiros…</p>
-    </section>
 
     <section id="erro-geral" class="cartao erro" hidden>
       <p id="erro-geral-texto"></p>
       <button type="button" id="tentar-novamente" class="botao-secundario">Tentar novamente</button>
     </section>
 
-    <form id="formulario" class="cartao" hidden novalidate>
-      <div class="passo">
-        <h2><span>1</span> Serviço</h2>
-        <div id="servicos" class="opcoes" role="radiogroup" aria-label="Serviço"></div>
+    <form id="formulario" class="cartao" novalidate>
+      <div class="progresso" aria-label="Progresso do agendamento">
+        <div class="progresso-texto">
+          <span id="progresso-etapa">Etapa 1 de 5</span>
+          <strong id="progresso-nome">Seus dados</strong>
+        </div>
+        <div class="progresso-trilha" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
       </div>
-      <div class="passo">
-        <h2><span>2</span> Barbeiro</h2>
-        <div id="barbeiros" class="opcoes" role="radiogroup" aria-label="Barbeiro"></div>
-      </div>
-      <div class="passo">
-        <h2><span>3</span> Dia e horário</h2>
+
+      <div class="etapa" data-etapa="1">
+        <h2>Seja bem-vindo à Barbearia Anjo Negro! 👋</h2>
+        <p class="explicacao">Vamos agendar seu horário em poucos passos, sem cadastro. Primeiro, como podemos te chamar?</p>
         <label class="campo">
-          <span>Dia</span>
-          <input type="date" id="dia" required>
-        </label>
-        <p id="horarios-aviso" class="aviso">Escolha o serviço, o barbeiro e o dia para ver os horários livres.</p>
-        <div id="horarios" class="horarios" role="radiogroup" aria-label="Horário"></div>
-      </div>
-      <div class="passo">
-        <h2><span>4</span> Seus dados</h2>
-        <label class="campo">
-          <span>Nome</span>
+          <span>Seu nome</span>
           <input type="text" id="nome" autocomplete="name" maxlength="80" placeholder="Seu nome" required>
         </label>
         <label class="campo">
-          <span>WhatsApp (com DDD)</span>
-          <input type="tel" id="telefone" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="(13) 98765-4321" required>
+          <span>Seu WhatsApp (com DDD)</span>
+          <input type="tel" id="telefone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="(13) 98765-4321" required>
         </label>
+        <p class="nota">É por esse WhatsApp que a barbearia confirma seu horário.</p>
+      </div>
+
+      <div class="etapa" data-etapa="2" hidden>
+        <h2 id="titulo-servico">Qual serviço você quer?</h2>
+        <p class="explicacao">Preços e durações reais da barbearia. A duração ajuda a mostrar só horários que cabem na agenda.</p>
+        <p id="servicos-aviso" class="aviso">Carregando serviços…</p>
+        <div id="servicos" class="opcoes" role="radiogroup" aria-label="Serviço"></div>
+      </div>
+
+      <div class="etapa" data-etapa="3" hidden>
+        <h2>Com qual barbeiro?</h2>
+        <p class="explicacao">Cada barbeiro tem a <strong>sua própria agenda</strong>: o horário de um não bloqueia o do outro. Na próxima etapa você vê só os horários livres de quem escolher aqui.</p>
+        <div id="barbeiros" class="opcoes" role="radiogroup" aria-label="Barbeiro"></div>
+      </div>
+
+      <div class="etapa" data-etapa="4" hidden>
+        <h2 id="titulo-horario">Dia e horário</h2>
+        <p class="explicacao" id="explicacao-horario">Escolha o dia para ver os horários livres.</p>
+        <div id="dias" class="dias" role="radiogroup" aria-label="Dia"></div>
+        <label class="campo">
+          <span>Ou escolha outra data</span>
+          <input type="date" id="dia" required>
+        </label>
+        <p id="horarios-aviso" class="aviso"></p>
+        <div id="horarios" class="horarios" role="radiogroup" aria-label="Horário"></div>
+      </div>
+
+      <div class="etapa" data-etapa="5" hidden>
+        <h2>Confira e confirme</h2>
+        <p class="explicacao">Ao confirmar, o horário fica <strong>reservado para você</strong> e a barbearia aprova em seguida. Você fica sabendo pelo WhatsApp.</p>
+        <div id="resumo" class="resumo"></div>
         <label class="campo">
           <span>Observações (opcional)</span>
           <textarea id="observacoes" maxlength="300" rows="2" placeholder="Algum detalhe para o barbeiro?"></textarea>
         </label>
       </div>
+
       <p id="erro-formulario" class="erro-texto" role="alert" hidden></p>
-      <button type="submit" id="enviar" class="botao-principal">Solicitar horário</button>
-      <p class="nota">Ao enviar, o horário fica reservado para você e a barbearia confirma em seguida.</p>
+
+      <div class="navegacao">
+        <button type="button" id="voltar" class="botao-voltar" hidden>← Voltar</button>
+        <button type="button" id="continuar" class="botao-principal">Continuar</button>
+      </div>
     </form>
 
     <section id="sucesso" class="cartao sucesso" hidden>
       <div class="selo" aria-hidden="true">✓</div>
       <h2>Pedido recebido!</h2>
       <p id="sucesso-resumo"></p>
-      <p>Seu horário está <strong>reservado</strong> e aguarda a confirmação da barbearia. Assim que aprovarmos, você fica sabendo.</p>
+      <p>Seu horário está <strong>reservado</strong> e aguarda a aprovação da barbearia. Assim que aprovarmos, você fica sabendo pelo WhatsApp. Se precisar mudar algo, é só chamar a gente por lá.</p>
       <button type="button" id="novo-pedido" class="botao-secundario">Fazer outra solicitação</button>
     </section>
   </main>
@@ -182,13 +230,16 @@ body {
 'use strict';
 
 (function () {
-  const config = window.ANJO_NEGRO_CONFIG || {};
   const apiBase = '/api';
+  const TOTAL_ETAPAS = 5;
+  const NOMES_ETAPAS = ['Seus dados', 'Serviço', 'Barbeiro', 'Dia e horário', 'Confirmar'];
 
   const estado = {
+    etapa: 1,
     servicos: [],
     barbeiros: [],
     agenda: null,
+    dadosCarregados: false,
     servicoId: null,
     barbeiroUid: null,
     dia: '',
@@ -196,10 +247,14 @@ body {
   };
 
   const el = (id) => document.getElementById(id);
-  const carregando = el('carregando');
   const erroGeral = el('erro-geral');
   const formulario = el('formulario');
   const sucesso = el('sucesso');
+  const erroFormulario = el('erro-formulario');
+
+  const servicoEscolhido = () => estado.servicos.find((s) => s.id === estado.servicoId);
+  const barbeiroEscolhido = () => estado.barbeiros.find((b) => b.uid === estado.barbeiroUid);
+  const primeiroNome = () => el('nome').value.trim().split(/\s+/)[0] || '';
 
   function precoTexto(servico) {
     const valor = (servico.precoCentavos / 100).toLocaleString('pt-BR', {
@@ -207,6 +262,14 @@ body {
       currency: 'BRL',
     });
     return servico.aPartir ? `a partir de ${valor}` : valor;
+  }
+
+  function diaTexto(iso) {
+    if (!iso) return '';
+    const [ano, mes, dia] = iso.split('-').map(Number);
+    const data = new Date(ano, mes - 1, dia);
+    const semana = data.toLocaleDateString('pt-BR', { weekday: 'long' });
+    return `${semana}, ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${ano}`;
   }
 
   async function chamarApi(caminho, opcoes) {
@@ -226,21 +289,62 @@ body {
     return dados;
   }
 
-  function botaoOpcao({ titulo, detalhe, selecionada, aoClicar }) {
+  function mostrarErro(mensagem) {
+    erroFormulario.textContent = mensagem || '';
+    erroFormulario.hidden = !mensagem;
+    if (mensagem) erroFormulario.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function digitosTelefone() {
+    let digitos = el('telefone').value.replace(/\D/g, '');
+    if (digitos.length > 11 && digitos.startsWith('55')) digitos = digitos.slice(2);
+    return digitos.slice(0, 11);
+  }
+
+  function formatarTelefone() {
+    const d = digitosTelefone();
+    let texto = d;
+    if (d.length > 2) texto = `(${d.slice(0, 2)}) ${d.slice(2)}`;
+    if (d.length > 7) {
+      const corte = d.length > 10 ? 7 : 6;
+      texto = `(${d.slice(0, 2)}) ${d.slice(2, corte)}-${d.slice(corte)}`;
+    }
+    el('telefone').value = texto;
+  }
+
+  function telefoneValido() {
+    const d = digitosTelefone();
+    return d.length === 10 || d.length === 11;
+  }
+
+  function botaoOpcao({ titulo, detalhe, preco, selecionada, aoClicar }) {
     const botao = document.createElement('button');
     botao.type = 'button';
     botao.className = `opcao${selecionada ? ' selecionada' : ''}`;
     botao.setAttribute('role', 'radio');
     botao.setAttribute('aria-checked', selecionada ? 'true' : 'false');
+    const esquerda = document.createElement('span');
     const nome = document.createElement('span');
     nome.className = 'nome';
     nome.textContent = titulo;
-    botao.appendChild(nome);
+    esquerda.appendChild(nome);
     if (detalhe) {
       const extra = document.createElement('span');
       extra.className = 'detalhe';
       extra.textContent = detalhe;
-      botao.appendChild(extra);
+      esquerda.appendChild(extra);
+    }
+    botao.appendChild(esquerda);
+    if (preco) {
+      const direita = document.createElement('span');
+      direita.className = 'preco';
+      direita.textContent = preco.texto;
+      if (preco.extra) {
+        const extra = document.createElement('small');
+        extra.textContent = preco.extra;
+        direita.appendChild(extra);
+      }
+      botao.appendChild(direita);
     }
     botao.addEventListener('click', aoClicar);
     return botao;
@@ -249,17 +353,27 @@ body {
   function desenharServicos() {
     const caixa = el('servicos');
     caixa.innerHTML = '';
+    el('servicos-aviso').hidden = estado.dadosCarregados;
+    let categoriaAtual = null;
     for (const servico of estado.servicos) {
+      if (servico.categoria && servico.categoria !== categoriaAtual) {
+        categoriaAtual = servico.categoria;
+        const titulo = document.createElement('p');
+        titulo.className = 'categoria';
+        titulo.textContent = categoriaAtual;
+        caixa.appendChild(titulo);
+      }
       caixa.appendChild(
         botaoOpcao({
           titulo: servico.nome,
-          detalhe: `${precoTexto(servico)} • ${servico.duracaoMinutos} min`,
+          detalhe: servico.descricao || '',
+          preco: { texto: precoTexto(servico), extra: `${servico.duracaoMinutos} min` },
           selecionada: estado.servicoId === servico.id,
           aoClicar: () => {
             estado.servicoId = servico.id;
             estado.hora = null;
+            mostrarErro('');
             desenharServicos();
-            atualizarHorarios();
           },
         }),
       );
@@ -273,16 +387,41 @@ body {
       caixa.appendChild(
         botaoOpcao({
           titulo: barbeiro.nome,
-          detalhe: '',
+          detalhe: `Agenda própria — horários só do ${barbeiro.nome}`,
           selecionada: estado.barbeiroUid === barbeiro.uid,
           aoClicar: () => {
+            if (estado.barbeiroUid !== barbeiro.uid) estado.hora = null;
             estado.barbeiroUid = barbeiro.uid;
-            estado.hora = null;
+            mostrarErro('');
             desenharBarbeiros();
-            atualizarHorarios();
           },
         }),
       );
+    }
+  }
+
+  function desenharDias() {
+    const caixa = el('dias');
+    caixa.innerHTML = '';
+    const hoje = new Date();
+    const maximo = estado.agenda?.antecedenciaMaximaDias || 30;
+    const total = Math.min(14, maximo + 1);
+    for (let i = 0; i < total; i++) {
+      const data = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + i);
+      const iso = `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`;
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.className = `dia-chip${estado.dia === iso ? ' selecionado' : ''}`;
+      botao.setAttribute('role', 'radio');
+      botao.setAttribute('aria-checked', estado.dia === iso ? 'true' : 'false');
+      const rotulo = i === 0 ? 'hoje' : data.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+      const pequeno = document.createElement('small');
+      pequeno.textContent = rotulo;
+      const forte = document.createElement('strong');
+      forte.textContent = `${String(data.getDate()).padStart(2, '0')}/${String(data.getMonth() + 1).padStart(2, '0')}`;
+      botao.append(pequeno, forte);
+      botao.addEventListener('click', () => escolherDia(iso));
+      caixa.appendChild(botao);
     }
   }
 
@@ -298,6 +437,7 @@ body {
       botao.setAttribute('aria-checked', estado.hora === hora ? 'true' : 'false');
       botao.addEventListener('click', () => {
         estado.hora = hora;
+        mostrarErro('');
         desenharHorarios(horarios);
       });
       caixa.appendChild(botao);
@@ -306,13 +446,13 @@ body {
 
   async function atualizarHorarios() {
     const aviso = el('horarios-aviso');
-    if (!estado.servicoId || !estado.barbeiroUid || !estado.dia) {
-      aviso.textContent =
-        'Escolha o serviço, o barbeiro e o dia para ver os horários livres.';
+    const barbeiro = barbeiroEscolhido();
+    if (!estado.dia) {
+      aviso.textContent = 'Escolha um dia para ver os horários livres.';
       desenharHorarios([]);
       return;
     }
-    aviso.textContent = 'Buscando horários livres…';
+    aviso.textContent = `Buscando horários livres do ${barbeiro ? barbeiro.nome : 'barbeiro'}…`;
     desenharHorarios([]);
     try {
       const params = new URLSearchParams({
@@ -324,17 +464,194 @@ body {
       if (dados.horarios.length === 0) {
         aviso.textContent =
           dados.aviso ||
-          'Nenhum horário livre neste dia. Tente outro dia ou outro barbeiro.';
+          `Nenhum horário livre do ${barbeiro.nome} neste dia. Tente outro dia — ou volte e escolha o outro barbeiro, a agenda dele é separada.`;
       } else {
-        aviso.textContent = dados.aviso
-          ? dados.aviso + ' Horários livres:'
-          : 'Horários livres:';
+        aviso.textContent =
+          (dados.aviso ? `${dados.aviso} ` : '') +
+          `Horários livres do ${barbeiro.nome} em ${diaTexto(estado.dia)}:`;
       }
       desenharHorarios(dados.horarios);
     } catch (e) {
       aviso.textContent = e.message;
     }
   }
+
+  function escolherDia(iso) {
+    estado.dia = iso;
+    estado.hora = null;
+    el('dia').value = iso;
+    mostrarErro('');
+    desenharDias();
+    atualizarHorarios();
+  }
+
+  function desenharResumo() {
+    const servico = servicoEscolhido();
+    const barbeiro = barbeiroEscolhido();
+    const linhas = [
+      { rotulo: 'Nome', valor: el('nome').value.trim(), etapa: 1 },
+      { rotulo: 'WhatsApp', valor: el('telefone').value.trim(), etapa: 1 },
+      {
+        rotulo: 'Serviço',
+        valor: servico ? `${servico.nome} — ${precoTexto(servico)} (${servico.duracaoMinutos} min)` : '',
+        etapa: 2,
+      },
+      { rotulo: 'Barbeiro', valor: barbeiro ? barbeiro.nome : '', etapa: 3 },
+      {
+        rotulo: 'Dia e horário',
+        valor: estado.dia && estado.hora ? `${diaTexto(estado.dia)} às ${estado.hora}` : '',
+        etapa: 4,
+      },
+    ];
+    const caixa = el('resumo');
+    caixa.innerHTML = '';
+    for (const linha of linhas) {
+      const div = document.createElement('div');
+      div.className = 'resumo-linha';
+      const esquerda = document.createElement('span');
+      const rotulo = document.createElement('span');
+      rotulo.className = 'rotulo';
+      rotulo.textContent = linha.rotulo;
+      const valor = document.createElement('span');
+      valor.className = 'valor';
+      valor.textContent = linha.valor;
+      esquerda.append(rotulo, valor);
+      const alterar = document.createElement('button');
+      alterar.type = 'button';
+      alterar.textContent = 'Alterar';
+      alterar.addEventListener('click', () => irParaEtapa(linha.etapa));
+      div.append(esquerda, alterar);
+      caixa.appendChild(div);
+    }
+  }
+
+  function irParaEtapa(numero) {
+    estado.etapa = numero;
+    mostrarErro('');
+    document.querySelectorAll('.etapa').forEach((secao) => {
+      secao.hidden = Number(secao.dataset.etapa) !== numero;
+    });
+    el('progresso-etapa').textContent = `Etapa ${numero} de ${TOTAL_ETAPAS}`;
+    el('progresso-nome').textContent = NOMES_ETAPAS[numero - 1];
+    document.querySelectorAll('.progresso-trilha span').forEach((trecho, i) => {
+      trecho.classList.toggle('feita', i < numero);
+    });
+    el('voltar').hidden = numero === 1;
+    el('continuar').textContent =
+      numero === TOTAL_ETAPAS ? 'Confirmar solicitação' : 'Continuar';
+
+    if (numero === 2) {
+      const nome = primeiroNome();
+      el('titulo-servico').textContent = nome
+        ? `Prazer, ${nome}! Qual serviço você quer?`
+        : 'Qual serviço você quer?';
+      desenharServicos();
+    }
+    if (numero === 3) desenharBarbeiros();
+    if (numero === 4) {
+      const barbeiro = barbeiroEscolhido();
+      el('titulo-horario').textContent = barbeiro
+        ? `Horários do ${barbeiro.nome}`
+        : 'Dia e horário';
+      el('explicacao-horario').textContent = barbeiro
+        ? `Estes são só os horários livres da agenda do ${barbeiro.nome} para o serviço escolhido.`
+        : 'Escolha o dia para ver os horários livres.';
+      desenharDias();
+      atualizarHorarios();
+    }
+    if (numero === 5) desenharResumo();
+    formulario.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function validarEtapa() {
+    if (estado.etapa === 1) {
+      if (el('nome').value.trim().length < 2) return 'Conta pra gente seu nome para continuar.';
+      if (!telefoneValido()) return 'Informe um WhatsApp válido com DDD, por exemplo (13) 98765-4321.';
+    }
+    if (estado.etapa === 2) {
+      if (!estado.dadosCarregados) return 'Aguarde carregar os serviços.';
+      if (!estado.servicoId) return 'Escolha um serviço para continuar.';
+    }
+    if (estado.etapa === 3 && !estado.barbeiroUid) {
+      return 'Escolha um barbeiro para continuar.';
+    }
+    if (estado.etapa === 4) {
+      if (!estado.dia) return 'Escolha o dia.';
+      if (!estado.hora) return 'Escolha um horário livre para continuar.';
+    }
+    return null;
+  }
+
+  async function enviarSolicitacao() {
+    const continuar = el('continuar');
+    continuar.disabled = true;
+    continuar.textContent = 'Enviando…';
+    try {
+      const dados = await chamarApi('/landing/solicitacoes', {
+        method: 'POST',
+        body: JSON.stringify({
+          nome: el('nome').value.trim(),
+          telefone: digitosTelefone(),
+          servicoId: estado.servicoId,
+          barbeiroUid: estado.barbeiroUid,
+          dia: estado.dia,
+          hora: estado.hora,
+          observacoes: el('observacoes').value.trim(),
+        }),
+      });
+      el('sucesso-resumo').textContent =
+        `${dados.servicoNome} com ${dados.barbeiroNome}, ${diaTexto(dados.dia)} às ${dados.hora}.`;
+      formulario.hidden = true;
+      sucesso.hidden = false;
+      sucesso.scrollIntoView({ behavior: 'smooth' });
+    } catch (e) {
+      estado.hora = null;
+      irParaEtapa(4);
+      mostrarErro(e.message);
+    } finally {
+      continuar.disabled = false;
+      if (estado.etapa === TOTAL_ETAPAS) continuar.textContent = 'Confirmar solicitação';
+    }
+  }
+
+  el('continuar').addEventListener('click', () => {
+    const problema = validarEtapa();
+    if (problema) {
+      mostrarErro(problema);
+      return;
+    }
+    if (estado.etapa === TOTAL_ETAPAS) {
+      enviarSolicitacao();
+    } else {
+      irParaEtapa(estado.etapa + 1);
+    }
+  });
+
+  el('voltar').addEventListener('click', () => {
+    if (estado.etapa > 1) irParaEtapa(estado.etapa - 1);
+  });
+
+  formulario.addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    el('continuar').click();
+  });
+
+  el('telefone').addEventListener('input', formatarTelefone);
+  el('dia').addEventListener('change', (evento) => {
+    if (evento.target.value) escolherDia(evento.target.value);
+  });
+
+  el('novo-pedido').addEventListener('click', () => {
+    estado.servicoId = null;
+    estado.barbeiroUid = null;
+    estado.dia = '';
+    estado.hora = null;
+    el('dia').value = '';
+    el('observacoes').value = '';
+    sucesso.hidden = true;
+    formulario.hidden = false;
+    irParaEtapa(1);
+  });
 
   function definirLimitesDoDia() {
     const campoDia = el('dia');
@@ -348,10 +665,7 @@ body {
   }
 
   async function carregar() {
-    carregando.hidden = false;
     erroGeral.hidden = true;
-    formulario.hidden = true;
-    sucesso.hidden = true;
     try {
       const dados = await chamarApi('/landing/dados');
       estado.servicos = dados.servicos || [];
@@ -362,94 +676,21 @@ body {
           'O agendamento online está indisponível no momento. Tente mais tarde.',
         );
       }
+      estado.dadosCarregados = true;
+      definirLimitesDoDia();
       desenharServicos();
       desenharBarbeiros();
-      definirLimitesDoDia();
-      carregando.hidden = true;
-      formulario.hidden = false;
+      desenharDias();
     } catch (e) {
-      carregando.hidden = true;
+      el('servicos-aviso').textContent = e.message;
       el('erro-geral-texto').textContent = e.message;
       erroGeral.hidden = false;
     }
   }
 
   el('tentar-novamente').addEventListener('click', carregar);
-  el('dia').addEventListener('change', (evento) => {
-    estado.dia = evento.target.value;
-    estado.hora = null;
-    atualizarHorarios();
-  });
 
-  formulario.addEventListener('submit', async (evento) => {
-    evento.preventDefault();
-    const erro = el('erro-formulario');
-    const enviar = el('enviar');
-    erro.hidden = true;
-
-    const nome = el('nome').value.trim();
-    const telefone = el('telefone').value.trim();
-    const faltando = !estado.servicoId
-      ? 'Escolha um serviço.'
-      : !estado.barbeiroUid
-        ? 'Escolha um barbeiro.'
-        : !estado.dia
-          ? 'Escolha o dia.'
-          : !estado.hora
-            ? 'Escolha um horário livre.'
-            : nome.length < 2
-              ? 'Informe seu nome.'
-              : telefone.replace(/\D/g, '').length < 10
-                ? 'Informe um WhatsApp válido com DDD.'
-                : null;
-    if (faltando) {
-      erro.textContent = faltando;
-      erro.hidden = false;
-      return;
-    }
-
-    enviar.disabled = true;
-    enviar.textContent = 'Enviando…';
-    try {
-      const dados = await chamarApi('/landing/solicitacoes', {
-        method: 'POST',
-        body: JSON.stringify({
-          nome,
-          telefone,
-          servicoId: estado.servicoId,
-          barbeiroUid: estado.barbeiroUid,
-          dia: estado.dia,
-          hora: estado.hora,
-          observacoes: el('observacoes').value.trim(),
-        }),
-      });
-      const [ano, mes, dia] = dados.dia.split('-');
-      el('sucesso-resumo').textContent =
-        `${dados.servicoNome} com ${dados.barbeiroNome}, ` +
-        `${dia}/${mes}/${ano} às ${dados.hora}.`;
-      formulario.hidden = true;
-      sucesso.hidden = false;
-      sucesso.scrollIntoView({ behavior: 'smooth' });
-    } catch (e) {
-      erro.textContent = e.message;
-      erro.hidden = false;
-      // Se o horário foi ocupado no meio do caminho, recarrega a grade.
-      estado.hora = null;
-      atualizarHorarios();
-    } finally {
-      enviar.disabled = false;
-      enviar.textContent = 'Solicitar horário';
-    }
-  });
-
-  el('novo-pedido').addEventListener('click', () => {
-    estado.hora = null;
-    el('observacoes').value = '';
-    sucesso.hidden = true;
-    formulario.hidden = false;
-    atualizarHorarios();
-  });
-
+  irParaEtapa(1);
   carregar();
 })();
 
