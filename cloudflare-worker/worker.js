@@ -1168,11 +1168,19 @@ async function tratarRequisicao(request, env) {
       return responderJson(e.status, { erro: e.message }, cors);
     }
     registrarErro(`api ${request.method} ${caminho}`, e);
-    return responderJson(
-      500,
-      { erro: 'Não foi possível concluir agora. Tente novamente em instantes.' },
-      cors,
-    );
+    const corpo = { erro: 'Não foi possível concluir agora. Tente novamente em instantes.' };
+    // Diagnóstico temporário e seguro (só GET /landing/dados): devolve
+    // apenas o código da etapa e, se houver, HTTP/código público do
+    // Google. Nunca segredo, mensagem detalhada ou corpo de resposta.
+    if (caminho === '/landing/dados' && request.method === 'GET') {
+      corpo.etapa = (e && e.etapa) || 'desconhecida';
+      const d = (e && e.detalhes) || {};
+      if (Number.isInteger(d.httpStatus)) corpo.httpStatus = d.httpStatus;
+      if (typeof d.codigoErro === 'string' && /^[A-Za-z0-9_.-]{1,60}$/.test(d.codigoErro)) {
+        corpo.codigoErro = d.codigoErro;
+      }
+    }
+    return responderJson(500, corpo, cors);
   }
 }
 
