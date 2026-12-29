@@ -11,3 +11,5 @@ A chave de acesso ao Firebase fica só como secret no painel do
 Cloudflare (`FIREBASE_SERVICE_ACCOUNT_JSON`), nunca neste repositório.
 
 Diretório raiz da compilação no Cloudflare: `cloudflare-worker`.
+
+Secret cadastrado no cofre; esta linha dispara a reimplantação.
