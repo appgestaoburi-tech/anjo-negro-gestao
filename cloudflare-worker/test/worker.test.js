@@ -202,12 +202,15 @@ function criarAmbienteFalso() {
     precoCentavos: 4000, tipoPreco: 'fixo', duracaoMinutos: 30,
     imagemUrl: '', ordem: 1, ativo: true,
   });
-  gravar('usuarios', 'breno', { nome: 'Breno', ativo: true, permissaoTotal: false });
+  gravar('usuarios', 'breno', {
+    nome: 'Breno', ativo: true, permissaoTotal: false, fcmTokens: ['tok-breno'],
+  });
   gravar('usuarios', 'admin', {
     nome: 'Buri', ativo: true, permissaoTotal: true, fcmTokens: ['tok-admin'],
   });
 
   const pushes = [];
+  const tokensMortos = new Set();
   let conflitosForcados = 0;
 
   const respostaJson = (status, corpo) =>
@@ -237,6 +240,11 @@ function criarAmbienteFalso() {
     }
     if (u.hostname === 'fcm.googleapis.com') {
       pushes.push(corpo.message);
+      if (tokensMortos.has(corpo.message.token)) {
+        return respostaJson(404, {
+          error: { details: [{ errorCode: 'UNREGISTERED' }] },
+        });
+      }
       return respostaJson(200, { name: 'projects/teste/messages/1' });
     }
     assert.equal(u.hostname, 'firestore.googleapis.com');
@@ -323,6 +331,7 @@ function criarAmbienteFalso() {
     pushes,
     fetchFalso,
     forcarConflito: () => conflitosForcados++,
+    marcarTokenMorto: (t) => tokensMortos.add(t),
   };
 }
 
@@ -370,6 +379,11 @@ test('GET /api/landing/dados expõe só serviço ativo e nome do barbeiro', asyn
 test('fluxo completo: disponibilidade, solicitação, conflito e push', async () => {
   const { env, docs, pushes } = await ambiente();
   const dia = proximaSegunda();
+  // Outro barbeiro ativo, com aparelho: não é dono deste pedido.
+  docs.set('usuarios/outro', {
+    dados: { nome: 'Outro', ativo: true, permissaoTotal: false, fcmTokens: ['tok-outro'] },
+    updateTime: '2026-12-29T00:00:00.000000Z',
+  });
 
   const disp = await pedir(
     env,
@@ -393,8 +407,12 @@ test('fluxo completo: disponibilidade, solicitação, conflito e push', async ()
   assert.equal(gravada.status, 'pendente');
   assert.equal(gravada.clienteTelefone, '13987654321');
   assert.ok(gravada.criadoEm instanceof Date);
-  assert.equal(pushes.length, 1);
-  assert.equal(pushes[0].token, 'tok-admin');
+  // Push imediato: administrador + barbeiro dono do horário;
+  // o outro barbeiro não recebe.
+  assert.deepEqual(
+    pushes.map((p) => p.token).sort(),
+    ['tok-admin', 'tok-breno'],
+  );
 
   // Mesmo horário de novo: conflito, sem gravar outra solicitação.
   const repetida = await pedir(env, '/api/landing/solicitacoes', {
@@ -462,23 +480,74 @@ test('cron envia lembrete só de pendente vencida e conta o envio', async () => 
     }),
   });
   const { id } = await criada.json();
-  assert.equal(pushes.length, 1);
+  // Push imediato para administrador + barbeiro dono.
+  assert.equal(pushes.length, 2);
 
   // Ainda não venceu 30 min: cron não manda nada.
   let promessa;
   const ctx = { waitUntil: (p) => { promessa = p; } };
   await worker.scheduled({}, env, ctx);
   await promessa;
-  assert.equal(pushes.length, 1);
+  assert.equal(pushes.length, 2);
 
-  // Envelhece o último lembrete: cron manda e incrementa o contador.
+  // Envelhece o último lembrete: cron manda (admin + dono) e
+  // incrementa o contador.
   const entrada = docs.get(`agendamentos/${id}`);
   entrada.dados.ultimoLembreteEm = new Date(Date.now() - 31 * 60 * 1000);
   await worker.scheduled({}, env, ctx);
   await promessa;
-  assert.equal(pushes.length, 2);
-  assert.match(pushes[1].notification.title, /Lembrete/);
+  assert.equal(pushes.length, 4);
+  assert.deepEqual(
+    pushes.slice(2).map((p) => p.token).sort(),
+    ['tok-admin', 'tok-breno'],
+  );
+  assert.match(pushes[2].notification.title, /Lembrete/);
   assert.equal(docs.get(`agendamentos/${id}`).dados.lembretesEnviados, 1);
+});
+
+function semearPendenteVencida(docs, id, barbeiroUid, barbeiroNome) {
+  docs.set(`agendamentos/${id}`, {
+    dados: {
+      clienteNome: 'João Silva', servicoNome: 'Corte de Cabelo',
+      barbeiroUid, barbeiroNome, dia: proximaSegunda(), hora: '10:00',
+      status: 'pendente', lembretesEnviados: 0,
+      ultimoLembreteEm: new Date(Date.now() - 31 * 60 * 1000),
+    },
+    updateTime: '2026-12-29T00:00:00.000000Z',
+  });
+}
+
+async function rodarCron(env) {
+  let promessa;
+  await worker.scheduled({}, env, { waitUntil: (p) => { promessa = p; } });
+  await promessa;
+}
+
+test('push sem duplicar quando admin é o barbeiro dono do pedido', async () => {
+  const { env, docs, pushes } = await ambiente();
+  // Mesmo uid nos dois papéis: um push só, não dois.
+  semearPendenteVencida(docs, 'pedido-do-admin', 'admin', 'Buri');
+  await rodarCron(env);
+  assert.deepEqual(pushes.map((p) => p.token), ['tok-admin']);
+});
+
+test('mesmo token em admin e barbeiro: um push e limpeza nos dois', async () => {
+  const { env, docs, pushes, marcarTokenMorto } = await ambiente();
+  // Mesmo aparelho cadastrado nos dois usuários (ex.: Buri admin e
+  // Buri barbeiro), mais um aparelho vivo só do admin.
+  docs.get('usuarios/admin').dados.fcmTokens = ['tok-compartilhado', 'tok-admin'];
+  docs.get('usuarios/breno').dados.fcmTokens = ['tok-compartilhado'];
+  marcarTokenMorto('tok-compartilhado');
+  semearPendenteVencida(docs, 'pedido-do-breno', 'breno', 'Breno');
+  await rodarCron(env);
+  // Token compartilhado recebe uma vez só.
+  assert.deepEqual(
+    pushes.map((p) => p.token).sort(),
+    ['tok-admin', 'tok-compartilhado'],
+  );
+  // Token morto sai dos dois cadastros; o vivo fica.
+  assert.deepEqual(docs.get('usuarios/admin').dados.fcmTokens, ['tok-admin']);
+  assert.deepEqual(docs.get('usuarios/breno').dados.fcmTokens, []);
 });
 
 test('validações e rotas: 400, 404, 405 e saúde sem dados', async () => {
