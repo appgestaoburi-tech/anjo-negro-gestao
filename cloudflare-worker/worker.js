@@ -815,8 +815,7 @@ function ocupadosDe(docs) {
 }
 
 // =====================================================================
-// Push FCM HTTP v1 para quem aprova: administradores (permissaoTotal)
-// e o barbeiro dono do horário (barbeiroUid do pedido), com token salvo
+// Push FCM HTTP v1 para quem aprova (administradores com token salvo)
 // =====================================================================
 
 function formatarDia(dia) {
@@ -859,43 +858,23 @@ function tokenMorto(status, corpo) {
 }
 
 async function enviarPushPendentes(fs, token, projeto, agendamentoId, dados, lembrete) {
-  // Destinatários: administradores + barbeiro dono do horário, para o
-  // dono também aprovar/recusar o próprio pedido. Deduplicado por uid
-  // (admin que também é o barbeiro do pedido recebe uma vez só) e por
-  // token (mesmo aparelho cadastrado em dois usuários recebe uma vez).
-  const barbeiroUid =
-    dados && typeof dados.barbeiroUid === 'string' && dados.barbeiroUid
-      ? dados.barbeiroUid
-      : null;
-  const [admins, barbeiro] = await Promise.all([
-    fs.consultar('usuarios', [['permissaoTotal', true]]),
-    barbeiroUid ? fs.lerDocumento('usuarios', barbeiroUid) : null,
-  ]);
-  const destinatarios = new Map(); // uid -> doc
+  const admins = await fs.consultar('usuarios', [['permissaoTotal', true]]);
+  const donoDoToken = new Map();
   for (const doc of admins) {
     if (doc.dados.ativo === false) continue;
-    destinatarios.set(doc.id, doc);
-  }
-  if (barbeiro && barbeiro.dados.ativo !== false) {
-    destinatarios.set(barbeiro.id, barbeiro);
-  }
-  const donosDoToken = new Map(); // token -> [doc, ...]
-  for (const doc of destinatarios.values()) {
     const tokens = Array.isArray(doc.dados.fcmTokens) ? doc.dados.fcmTokens : [];
     for (const t of tokens) {
-      if (typeof t !== 'string' || !t) continue;
-      if (!donosDoToken.has(t)) donosDoToken.set(t, []);
-      donosDoToken.get(t).push(doc);
+      if (typeof t === 'string' && t) donoDoToken.set(t, doc);
     }
   }
-  if (donosDoToken.size === 0) {
+  if (donoDoToken.size === 0) {
     console.warn('Solicitação pendente sem nenhum aparelho para notificar.');
     return;
   }
 
   const mortosPorUsuario = new Map(); // uid -> Set(token)
   // Envios em paralelo: cada chamada ao Google custa ~1s de latência.
-  await Promise.all([...donosDoToken].map(async ([t, donos]) => {
+  await Promise.all([...donoDoToken].map(async ([t, dono]) => {
     const resposta = await fetch(
       `https://fcm.googleapis.com/v1/projects/${projeto}/messages:send`,
       {
@@ -915,11 +894,8 @@ async function enviarPushPendentes(fs, token, projeto, agendamentoId, dados, lem
         corpo = null;
       }
       if (tokenMorto(resposta.status, corpo)) {
-        // Limpa o token morto de todos os cadastros que o tinham.
-        for (const dono of donos) {
-          if (!mortosPorUsuario.has(dono.id)) mortosPorUsuario.set(dono.id, new Set());
-          mortosPorUsuario.get(dono.id).add(t);
-        }
+        if (!mortosPorUsuario.has(dono.id)) mortosPorUsuario.set(dono.id, new Set());
+        mortosPorUsuario.get(dono.id).add(t);
       } else {
         console.warn(`FCM recusou um push (HTTP ${resposta.status}).`);
       }
@@ -928,7 +904,7 @@ async function enviarPushPendentes(fs, token, projeto, agendamentoId, dados, lem
 
   // Remove tokens mortos para não acumular lixo no cadastro.
   for (const [uid, mortos] of mortosPorUsuario) {
-    const dono = destinatarios.get(uid);
+    const dono = [...donoDoToken.values()].find((d) => d.id === uid);
     const restantes = (dono.dados.fcmTokens || []).filter((t) => !mortos.has(t));
     await fs.chamar(
       `/usuarios/${encodeURIComponent(uid)}?updateMask.fieldPaths=fcmTokens`,
@@ -1084,7 +1060,11 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto, ctx) {
     config,
     agora,
   });
-  if (erroDiaHora) throw new ErroHttp(400, erroDiaHora);
+  if (erroDiaHora) {
+    const e = new ErroHttp(400, erroDiaHora);
+    e.tempos = tempos;
+    throw e;
+  }
 
   const inicio = minutosDeHora(hora);
   const dados = {
@@ -1120,20 +1100,24 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto, ctx) {
       marcar('releiturasMs');
     }
     if (pendentesDoTelefone.length >= LIMITE_PENDENTES_POR_TELEFONE) {
-      throw new ErroHttp(
+      const e429 = new ErroHttp(
         429,
         'Você já tem solicitações aguardando confirmação. ' +
           'Aguarde o retorno da barbearia antes de pedir outro horário.',
       );
+      e429.tempos = tempos;
+      throw e429;
     }
     const conflito = ocupadosDe(doDia).some((o) =>
       sobrepoe(inicio, servico.duracaoMinutos, o.inicio, o.duracao),
     );
     if (conflito) {
-      throw new ErroHttp(
+      const e409 = new ErroHttp(
         409,
         'Este horário acabou de ser reservado. Escolha outro horário.',
       );
+      e409.tempos = tempos;
+      throw e409;
     }
 
     const id = gerarId();
@@ -1210,6 +1194,7 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto, ctx) {
     hora,
     servicoNome: servico.nome,
     barbeiroNome: barbeiro.nome,
+    tempos,
   };
 }
 
@@ -1349,7 +1334,11 @@ async function tratarRequisicao(request, env, ctx) {
     throw new ErroHttp(405, 'Método não permitido.');
   } catch (e) {
     if (e instanceof ErroHttp) {
-      return responderJson(e.status, { erro: e.message }, cors);
+      return responderJson(
+        e.status,
+        e.tempos ? { erro: e.message, tempos: e.tempos } : { erro: e.message },
+        cors,
+      );
     }
     registrarErro(`api ${request.method} ${caminho}`, e);
     // A etapa do erro fica só no log (registrarErro); a resposta ao
