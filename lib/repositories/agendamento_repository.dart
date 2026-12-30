@@ -14,17 +14,19 @@ class AgendamentoRepository {
   /// Solicitações da landing page aguardando aprovação, da mais antiga
   /// para a mais recente (por dia e hora do atendimento).
   /// Administrador (permissão total) vê todas; o barbeiro vê só as da
-  /// própria agenda, filtradas já na consulta ao Firestore.
+  /// própria agenda. A consulta usa UM filtro só (status): dois
+  /// `where` exigiriam índice composto no Firestore, que não existe,
+  /// e a consulta do barbeiro falhava em silêncio. O recorte por
+  /// barbeiro é feito em memória — pendentes são poucos.
   Stream<List<Agendamento>> observarPendentes(PerfilUsuario perfil) {
-    Query<Map<String, dynamic>> consulta =
-        _col.where('status', isEqualTo: 'pendente');
-
-    if (!perfil.permissaoTotal) {
-      consulta = consulta.where('barbeiroUid', isEqualTo: perfil.uid);
-    }
-
-    return consulta.snapshots().map((s) {
-      final lista = s.docs.map(Agendamento.doDocumento).toList();
+    return _col
+        .where('status', isEqualTo: 'pendente')
+        .snapshots()
+        .map((s) {
+      var lista = s.docs.map(Agendamento.doDocumento).toList();
+      if (!perfil.permissaoTotal) {
+        lista = lista.where((a) => a.barbeiroUid == perfil.uid).toList();
+      }
       lista.sort((a, b) {
         final dia = a.dia.compareTo(b.dia);
         return dia != 0 ? dia : a.hora.compareTo(b.hora);

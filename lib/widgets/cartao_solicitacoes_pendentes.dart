@@ -28,6 +28,44 @@ class _CartaoSolicitacoesPendentesState
     return StreamBuilder<List<Agendamento>>(
       stream: _stream,
       builder: (context, snapshot) {
+        // Erro não some: mostra cartão tocável para abrir os pendentes
+        // e ver o aviso completo. Esconder o erro já fez o barbeiro
+        // ficar sem ver solicitação nenhuma, sem saber o motivo.
+        if (snapshot.hasError) {
+          return InkWell(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    SolicitacoesPendentesScreen(perfil: widget.perfil),
+              ),
+            ),
+            borderRadius: BorderRadius.circular(15),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cartao,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: Colors.redAccent),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.error_outline, color: Colors.redAccent),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Não consegui carregar as solicitações pendentes. '
+                      'Toque para ver o aviso.',
+                      style: TextStyle(color: Colors.white, fontSize: 13),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: Colors.white38),
+                ],
+              ),
+            ),
+          );
+        }
         if (!snapshot.hasData) return const SizedBox.shrink();
         final total = snapshot.data!.length;
 
