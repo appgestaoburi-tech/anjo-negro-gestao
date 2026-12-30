@@ -66,5 +66,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSContactsUsageDescription</key>
+	<string>Para importar clientes a partir dos contatos do telefone, só nome e telefone, apenas dos contatos que você marcar.</string>
 </dict>
 </plist>

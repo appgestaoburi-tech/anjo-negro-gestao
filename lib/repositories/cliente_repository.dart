@@ -63,6 +63,57 @@ class ClienteRepository {
     });
   }
 
+  /// Importa clientes (só nome + telefone) em lote.
+  ///
+  /// Relê os clientes atuais e pula qualquer telefone já cadastrado
+  /// (comparando normalizado, sem +55) ou repetido na própria lista,
+  /// como segunda proteção contra duplicados. Retorna quantos entraram
+  /// e quantos foram pulados.
+  Future<({int importados, int pulados})> importarEmLote(
+    List<({String nome, String telefone})> novos,
+  ) async {
+    final existentes = await _col.get();
+    final telefones = existentes.docs
+        .map((d) => Cliente.normalizarTelefone(
+              (d.data()['telefone'] ?? '').toString(),
+            ))
+        .where((t) => t.isNotEmpty)
+        .toSet();
+
+    final paraGravar = <({String nome, String telefone})>[];
+    var pulados = 0;
+    for (final novo in novos) {
+      final telefone = Cliente.normalizarTelefone(novo.telefone);
+      if (telefone.isEmpty || telefones.contains(telefone)) {
+        pulados++;
+        continue;
+      }
+      telefones.add(telefone);
+      paraGravar.add((nome: novo.nome.trim(), telefone: telefone));
+    }
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    // Lote do Firestore aceita até 500 operações; usa 400 por segurança.
+    for (var i = 0; i < paraGravar.length; i += 400) {
+      final fim = i + 400 > paraGravar.length ? paraGravar.length : i + 400;
+      final lote = _firestore.batch();
+      for (final cliente in paraGravar.sublist(i, fim)) {
+        lote.set(_col.doc(), {
+          'nome': cliente.nome,
+          'telefone': cliente.telefone,
+          'nascimento': '',
+          'observacoes': '',
+          'criadoPor': uid,
+          'criadoEm': FieldValue.serverTimestamp(),
+          'atualizadoEm': FieldValue.serverTimestamp(),
+        });
+      }
+      await lote.commit();
+    }
+
+    return (importados: paraGravar.length, pulados: pulados);
+  }
+
   /// Só o administrador consegue (regra do Firestore).
   Future<void> excluir(String id) async {
     await _col.doc(id).delete();
