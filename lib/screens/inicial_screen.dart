@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../models/perfil_usuario.dart';
+import '../services/notificacoes_service.dart';
 import '../services/perfil_service.dart';
 import '../services/widget_tela_inicial.dart';
 import 'agenda/agenda_screen.dart';
@@ -52,6 +53,8 @@ class _PerfilScreenState extends State<PerfilScreen>
     _perfil = PerfilService().carregar(widget.user.uid);
     _perfil.then((perfil) {
       _perfilCarregado = perfil;
+      // Push de solicitações pendentes (só administrador; nunca trava o app).
+      NotificacoesService.instancia.inicializar(perfil);
       WidgetTelaInicial.atualizarAgendamentos();
       _executarAcaoWidget();
     }).catchError((_) {});

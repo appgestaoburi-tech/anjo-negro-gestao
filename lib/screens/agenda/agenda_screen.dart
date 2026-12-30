@@ -6,6 +6,7 @@ import '../../models/perfil_usuario.dart';
 import '../../utils/datas.dart';
 import '../../services/widget_tela_inicial.dart';
 import '../../utils/erros.dart';
+import '../../utils/whatsapp.dart';
 import 'novo_agendamento_dialog.dart';
 
 class AgendaScreen extends StatefulWidget {
@@ -132,6 +133,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
 
   Widget _item(Agendamento a) {
     final cor = a.cancelado ? Colors.white38 : Colors.white;
+    final pendente = a.pendente;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -167,7 +169,8 @@ class _AgendaScreenState extends State<AgendaScreen> {
                 ),
                 Text(
                   '${a.servicoNome} • ${a.barbeiroNome}'
-                  '${a.cancelado ? ' • cancelado' : ''}',
+                  '${a.cancelado ? ' • cancelado' : ''}'
+                  '${pendente ? ' • aguardando aprovação' : ''}',
                   style: const TextStyle(color: Colors.white54, fontSize: 12),
                 ),
                 if (a.observacoes.isNotEmpty)
@@ -178,6 +181,21 @@ class _AgendaScreenState extends State<AgendaScreen> {
               ],
             ),
           ),
+          if (!a.cancelado && a.clienteTelefone.isNotEmpty)
+            IconButton(
+              tooltip: 'Chamar no WhatsApp',
+              icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
+              onPressed: () async {
+                final ok = await chamarNoWhatsApp(
+                  a.clienteTelefone,
+                  mensagem:
+                      'Olá, ${a.clienteNome}! Aqui é da Barbearia Anjo Negro, '
+                      'sobre seu horário: ${a.servicoNome} com '
+                      '${a.barbeiroNome}, ${formatarDiaIso(a.dia)} às ${a.hora}.',
+                );
+                if (!ok) _aviso('Não foi possível abrir o WhatsApp.');
+              },
+            ),
           if (!a.cancelado)
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, color: Colors.white70),
