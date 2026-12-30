@@ -13,8 +13,17 @@ class AgendamentoRepository {
 
   /// Solicitações da landing page aguardando aprovação, da mais antiga
   /// para a mais recente (por dia e hora do atendimento).
-  Stream<List<Agendamento>> observarPendentes() {
-    return _col.where('status', isEqualTo: 'pendente').snapshots().map((s) {
+  /// Administrador (permissão total) vê todas; o barbeiro vê só as da
+  /// própria agenda, filtradas já na consulta ao Firestore.
+  Stream<List<Agendamento>> observarPendentes(PerfilUsuario perfil) {
+    Query<Map<String, dynamic>> consulta =
+        _col.where('status', isEqualTo: 'pendente');
+
+    if (!perfil.permissaoTotal) {
+      consulta = consulta.where('barbeiroUid', isEqualTo: perfil.uid);
+    }
+
+    return consulta.snapshots().map((s) {
       final lista = s.docs.map(Agendamento.doDocumento).toList();
       lista.sort((a, b) {
         final dia = a.dia.compareTo(b.dia);
@@ -41,6 +50,14 @@ class AgendamentoRepository {
     PerfilUsuario perfil,
     String novoStatus,
   ) async {
+    // Sem permissão total, só decide pedido da própria agenda. A regra
+    // do Firestore é a trava de verdade; esta conferência evita tentar
+    // decidir pedido de outro barbeiro e dá um aviso claro na tela.
+    if (!perfil.permissaoTotal && agendamento.barbeiroUid != perfil.uid) {
+      throw Exception(
+        'Esta solicitação é da agenda de outro barbeiro.',
+      );
+    }
     final ref = _col.doc(agendamento.id);
     await _firestore.runTransaction((tx) async {
       final doc = await tx.get(ref);
@@ -49,6 +66,12 @@ class AgendamentoRepository {
       }
       if (doc.data()?['status'] != 'pendente') {
         throw Exception('Esta solicitação já foi decidida.');
+      }
+      if (!perfil.permissaoTotal &&
+          doc.data()?['barbeiroUid'] != perfil.uid) {
+        throw Exception(
+          'Esta solicitação é da agenda de outro barbeiro.',
+        );
       }
       tx.update(ref, {
         'status': novoStatus,
