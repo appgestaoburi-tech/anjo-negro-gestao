@@ -340,8 +340,19 @@ async function ambiente() {
   return { ...falso, env };
 }
 
-const pedir = (env, caminho, opcoes) =>
-  worker.fetch(new Request(`https://worker-teste.workers.dev${caminho}`, opcoes), env);
+const pedir = async (env, caminho, opcoes) => {
+  // O push vai em ctx.waitUntil (fora do caminho da resposta):
+  // captura e aguarda para as asserções enxergarem o envio.
+  const pendentes = [];
+  const ctx = { waitUntil: (p) => pendentes.push(p) };
+  const resposta = await worker.fetch(
+    new Request(`https://worker-teste.workers.dev${caminho}`, opcoes),
+    env,
+    ctx,
+  );
+  await Promise.all(pendentes);
+  return resposta;
+};
 
 test('GET /api/landing/dados expõe só serviço ativo e nome do barbeiro', async () => {
   const { env } = await ambiente();

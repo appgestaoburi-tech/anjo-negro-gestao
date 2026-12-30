@@ -817,7 +817,8 @@ async function enviarPushPendentes(fs, token, projeto, agendamentoId, dados, lem
   }
 
   const mortosPorUsuario = new Map(); // uid -> Set(token)
-  for (const [t, dono] of donoDoToken) {
+  // Envios em paralelo: cada chamada ao Google custa ~1s de latência.
+  await Promise.all([...donoDoToken].map(async ([t, dono]) => {
     const resposta = await fetch(
       `https://fcm.googleapis.com/v1/projects/${projeto}/messages:send`,
       {
@@ -843,7 +844,7 @@ async function enviarPushPendentes(fs, token, projeto, agendamentoId, dados, lem
         console.warn(`FCM recusou um push (HTTP ${resposta.status}).`);
       }
     }
-  }
+  }));
 
   // Remove tokens mortos para não acumular lixo no cadastro.
   for (const [uid, mortos] of mortosPorUsuario) {
@@ -940,7 +941,7 @@ async function disponibilidade(fs, params) {
   };
 }
 
-async function criarSolicitacao(env, fs, token, projeto, corpoBruto) {
+async function criarSolicitacao(env, fs, token, projeto, corpoBruto, ctx) {
   const corpo = corpoBruto && typeof corpoBruto === 'object' ? corpoBruto : {};
   const validado = validarNomeTelefone(
     corpo.nome ?? corpo.clienteNome,
@@ -955,11 +956,34 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto) {
   const dia = String(corpo.dia || '');
   const hora = String(corpo.hora || '');
 
-  const [config, servico, barbeiro] = await Promise.all([
-    lerConfiguracao(fs),
-    buscarServicoAtivo(fs, corpo.servicoId),
-    buscarBarbeiroAtivo(fs, corpo.barbeiroUid),
-  ]);
+  // Medição por etapa (só tempos, sem dado do cliente) para o log:
+  // cada chamada ao Google custa ~1s, então o POST não pode encadear
+  // chamadas sequenciais — foi isso que fez um pedido real demorar
+  // ~24s e o cliente desistir no meio.
+  const tempos = {};
+  let marco = Date.now();
+  const marcar = (nome) => {
+    tempos[nome] = (tempos[nome] || 0) + (Date.now() - marco);
+    marco = Date.now();
+  };
+
+  // A transação começa em paralelo com as leituras iniciais, em vez
+  // de esperar elas terminarem para só então abrir a transação.
+  const transacaoInicial = fs.iniciarTransacao();
+  transacaoInicial.catch(() => {}); // erro tratado no await abaixo
+  let config, servico, barbeiro, transacao;
+  try {
+    [config, servico, barbeiro, transacao] = await Promise.all([
+      lerConfiguracao(fs),
+      buscarServicoAtivo(fs, corpo.servicoId),
+      buscarBarbeiroAtivo(fs, corpo.barbeiroUid),
+      transacaoInicial,
+    ]);
+  } catch (e) {
+    transacaoInicial.then((t) => fs.desfazer(t)).catch(() => {});
+    throw e;
+  }
+  marcar('leiturasIniciaisMs');
 
   const agora = partesAgora(config.fusoHorario);
   const erroDiaHora = validarDiaHora({
@@ -969,7 +993,10 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto) {
     config,
     agora,
   });
-  if (erroDiaHora) throw new ErroHttp(400, erroDiaHora);
+  if (erroDiaHora) {
+    fs.desfazer(transacao).catch(() => {});
+    throw new ErroHttp(400, erroDiaHora);
+  }
 
   const inicio = minutosDeHora(hora);
   const dados = {
@@ -994,23 +1021,32 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto) {
   // commit, tenta de novo e revalida já enxergando a primeira.
   let novoId = null;
   for (let tentativa = 0; tentativa < 3 && !novoId; tentativa++) {
-    const transacao = await fs.iniciarTransacao();
+    if (tentativa > 0) transacao = await fs.iniciarTransacao();
     try {
-      const trava = await fs.lerDocumento(
-        'bloqueiosAgenda',
-        `${barbeiro.uid}_${dia}`,
-        transacao,
-      );
-
-      const pendentesDoTelefone = await fs.consultar(
-        'agendamentos',
-        [
-          ['clienteTelefone', validado.telefone],
-          ['status', 'pendente'],
-        ],
-        LIMITE_PENDENTES_POR_TELEFONE,
-        transacao,
-      );
+      // As três leituras da transação em paralelo (antes eram três
+      // esperas sequenciais de ~1s cada).
+      const [trava, pendentesDoTelefone, doDia] = await Promise.all([
+        fs.lerDocumento('bloqueiosAgenda', `${barbeiro.uid}_${dia}`, transacao),
+        fs.consultar(
+          'agendamentos',
+          [
+            ['clienteTelefone', validado.telefone],
+            ['status', 'pendente'],
+          ],
+          LIMITE_PENDENTES_POR_TELEFONE,
+          transacao,
+        ),
+        fs.consultar(
+          'agendamentos',
+          [
+            ['dia', dia],
+            ['barbeiroUid', barbeiro.uid],
+          ],
+          null,
+          transacao,
+        ),
+      ]);
+      marcar('leiturasTransacaoMs');
       if (pendentesDoTelefone.length >= LIMITE_PENDENTES_POR_TELEFONE) {
         throw new ErroHttp(
           429,
@@ -1018,16 +1054,6 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto) {
             'Aguarde o retorno da barbearia antes de pedir outro horário.',
         );
       }
-
-      const doDia = await fs.consultar(
-        'agendamentos',
-        [
-          ['dia', dia],
-          ['barbeiroUid', barbeiro.uid],
-        ],
-        null,
-        transacao,
-      );
       const conflito = ocupadosDe(doDia).some((o) =>
         sobrepoe(inicio, servico.duracaoMinutos, o.inicio, o.duracao),
       );
@@ -1073,6 +1099,7 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto) {
         },
       ];
       const status = await fs.confirmar(transacao, writes);
+      marcar('commitMs');
       if (status === 200) {
         novoId = id;
       } else if (status === 409 || status === 400) {
@@ -1096,11 +1123,16 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto) {
 
   // O push é um lembrete: se falhar, a solicitação continua válida e
   // o contador dentro do app + o lembrete de 30 min cobrem o aviso.
-  try {
-    await enviarPushPendentes(fs, token, projeto, novoId, dados, false);
-  } catch (e) {
-    registrarErro('push-nova-solicitacao', e);
+  // Vai em ctx.waitUntil para o cliente não esperar a consulta de
+  // administradores + envio FCM (~2s) para ver "Pedido recebido!".
+  const promessaPush = enviarPushPendentes(fs, token, projeto, novoId, dados, false)
+    .catch((e) => registrarErro('push-nova-solicitacao', e));
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(promessaPush);
+  } else {
+    await promessaPush;
   }
+  console.log(JSON.stringify({ diag: 'tempo-solicitacao', ...tempos }));
 
   return {
     id: novoId,
@@ -1197,7 +1229,7 @@ function responderJson(status, dados, cors) {
   });
 }
 
-async function tratarRequisicao(request, env) {
+async function tratarRequisicao(request, env, ctx) {
   const cors = cabecalhosCors(env, request);
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: cors });
@@ -1245,7 +1277,7 @@ async function tratarRequisicao(request, env) {
       } catch {
         throw new ErroHttp(400, 'Pedido inválido.');
       }
-      const criado = await criarSolicitacao(env, fs, token, projeto, corpo);
+      const criado = await criarSolicitacao(env, fs, token, projeto, corpo, ctx);
       return responderJson(201, criado, cors);
     }
     throw new ErroHttp(405, 'Método não permitido.');
@@ -1265,8 +1297,8 @@ async function tratarRequisicao(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
-    return tratarRequisicao(request, env);
+  async fetch(request, env, ctx) {
+    return tratarRequisicao(request, env, ctx);
   },
   async scheduled(event, env, ctx) {
     try {
