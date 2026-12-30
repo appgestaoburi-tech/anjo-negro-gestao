@@ -11,6 +11,8 @@ class Agendamento {
   final String hora;
   final String observacoes;
   final String status;
+  final int duracaoMinutos;
+  final String origem;
 
   const Agendamento({
     required this.id,
@@ -23,6 +25,8 @@ class Agendamento {
     required this.hora,
     required this.observacoes,
     required this.status,
+    this.duracaoMinutos = 30,
+    this.origem = 'painel',
   });
 
   factory Agendamento.doDocumento(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -40,8 +44,11 @@ class Agendamento {
       hora: t('hora'),
       observacoes: t('observacoes'),
       status: t('status'),
+      duracaoMinutos: (d['duracaoMinutos'] as num?)?.toInt() ?? 30,
+      origem: t('origem').isEmpty ? 'painel' : t('origem'),
     );
   }
 
   bool get cancelado => status == 'cancelado';
+  bool get pendente => status == 'pendente';
 }
