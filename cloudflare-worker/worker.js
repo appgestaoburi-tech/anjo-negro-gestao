@@ -429,6 +429,42 @@ async function assinarJwt(conta, agoraSegundos) {
 // Cache em memória do isolate: assina ~1x/hora (poupa CPU do plano free).
 let cacheToken = null; // { token, expiraEmMs, email }
 
+// Cache API do Cloudflare: compartilha o token entre isolates do mesmo
+// colo. Sem isso, requisição em isolate frio pagava JWT + OAuth
+// (~7s medidos em produção) antes de qualquer leitura. A chave é uma
+// URL interna fictícia; o conteúdo só é acessível por este Worker.
+const CHAVE_CACHE_TOKEN = 'https://cache-interno.landing-agendamento/token';
+
+async function lerTokenDoCache(email) {
+  try {
+    if (typeof caches === 'undefined') return null;
+    const resposta = await caches.default.match(CHAVE_CACHE_TOKEN);
+    if (!resposta) return null;
+    const dados = await resposta.json();
+    if (dados.email === email && dados.expiraEmMs > Date.now() + 60_000) {
+      return dados;
+    }
+  } catch {
+    // Cache indisponível: segue para o OAuth normalmente.
+  }
+  return null;
+}
+
+async function guardarTokenNoCache(dados) {
+  try {
+    if (typeof caches === 'undefined') return;
+    const ttl = Math.max(60, Math.floor((dados.expiraEmMs - Date.now()) / 1000) - 120);
+    await caches.default.put(
+      CHAVE_CACHE_TOKEN,
+      new Response(JSON.stringify(dados), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${ttl}` },
+      }),
+    );
+  } catch {
+    // Sem cache, o próximo isolate frio refaz o OAuth; nada quebra.
+  }
+}
+
 async function obterToken(env) {
   const bruto = env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!bruto) {
@@ -461,6 +497,11 @@ async function obterToken(env) {
     cacheToken.expiraEmMs > agoraMs + 60_000
   ) {
     return { token: cacheToken.token, projeto: conta.project_id };
+  }
+  const doCache = await lerTokenDoCache(conta.client_email);
+  if (doCache) {
+    cacheToken = doCache;
+    return { token: doCache.token, projeto: conta.project_id };
   }
   let jwt;
   try {
@@ -504,6 +545,7 @@ async function obterToken(env) {
     expiraEmMs: agoraMs + (Number(dados.expires_in) || 3600) * 1000,
     email: conta.client_email,
   };
+  await guardarTokenNoCache(cacheToken);
   return { token: cacheToken.token, projeto: conta.project_id };
 }
 
@@ -681,6 +723,20 @@ class FirestoreRest {
     const r = await this.chamar(':commit', {
       method: 'POST',
       body: JSON.stringify({ transaction: transacao, writes }),
+    });
+    return r.status;
+  }
+
+  /**
+   * Commit sem transação: as escritas são aplicadas atomicamente e
+   * as pré-condições (currentDocument) são conferidas pelo servidor.
+   * É o que permite serializar pela trava sem abrir transação —
+   * uma rodada de rede a menos no caminho do cliente.
+   */
+  async confirmarLote(writes) {
+    const r = await this.chamar(':commit', {
+      method: 'POST',
+      body: JSON.stringify({ writes }),
     });
     return r.status;
   }
@@ -967,23 +1023,34 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto, ctx) {
     marco = Date.now();
   };
 
-  // A transação começa em paralelo com as leituras iniciais, em vez
-  // de esperar elas terminarem para só então abrir a transação.
-  const transacaoInicial = fs.iniciarTransacao();
-  transacaoInicial.catch(() => {}); // erro tratado no await abaixo
-  let config, servico, barbeiro, transacao;
-  try {
-    [config, servico, barbeiro, transacao] = await Promise.all([
+  // TODAS as leituras numa rodada só, em paralelo: configuração,
+  // serviço, barbeiro, trava do dia, pendentes do telefone e agenda
+  // do dia. Antes eram rodadas sequenciais de ~1s cada.
+  const lerTravaEPendencias = () =>
+    Promise.all([
+      fs.lerDocumento('bloqueiosAgenda', `${corpo.barbeiroUid}_${dia}`),
+      fs.consultar(
+        'agendamentos',
+        [
+          ['clienteTelefone', validado.telefone],
+          ['status', 'pendente'],
+        ],
+        LIMITE_PENDENTES_POR_TELEFONE,
+      ),
+      fs.consultar('agendamentos', [
+        ['dia', dia],
+        ['barbeiroUid', corpo.barbeiroUid],
+      ]),
+    ]);
+
+  const [config, servico, barbeiro, [travaInicial, pendentesIniciais, doDiaInicial]] =
+    await Promise.all([
       lerConfiguracao(fs),
       buscarServicoAtivo(fs, corpo.servicoId),
       buscarBarbeiroAtivo(fs, corpo.barbeiroUid),
-      transacaoInicial,
+      lerTravaEPendencias(),
     ]);
-  } catch (e) {
-    transacaoInicial.then((t) => fs.desfazer(t)).catch(() => {});
-    throw e;
-  }
-  marcar('leiturasIniciaisMs');
+  marcar('leiturasMs');
 
   const agora = partesAgora(config.fusoHorario);
   const erroDiaHora = validarDiaHora({
@@ -993,10 +1060,7 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto, ctx) {
     config,
     agora,
   });
-  if (erroDiaHora) {
-    fs.desfazer(transacao).catch(() => {});
-    throw new ErroHttp(400, erroDiaHora);
-  }
+  if (erroDiaHora) throw new ErroHttp(400, erroDiaHora);
 
   const inicio = minutosDeHora(hora);
   const dados = {
@@ -1016,102 +1080,80 @@ async function criarSolicitacao(env, fs, token, projeto, corpoBruto, ctx) {
     lembretesEnviados: 0,
   };
 
-  // Transação com trava por barbeiro/dia: duas solicitações simultâneas
-  // disputam o mesmo documento de trava; quem perde recebe conflito no
-  // commit, tenta de novo e revalida já enxergando a primeira.
+  // Serialização pela trava barbeiro/dia, sem transação: o commit em
+  // lote é atômico e leva pré-condição no updateTime da trava que foi
+  // lida. Duas solicitações simultâneas leem a mesma trava; a primeira
+  // grava e muda o updateTime, a segunda recebe conflito no commit,
+  // relê tudo e revalida já enxergando a primeira (409 se o horário
+  // foi ocupado, ou grava se era outro horário).
   let novoId = null;
+  let trava = travaInicial;
+  let pendentesDoTelefone = pendentesIniciais;
+  let doDia = doDiaInicial;
   for (let tentativa = 0; tentativa < 3 && !novoId; tentativa++) {
-    if (tentativa > 0) transacao = await fs.iniciarTransacao();
-    try {
-      // As três leituras da transação em paralelo (antes eram três
-      // esperas sequenciais de ~1s cada).
-      const [trava, pendentesDoTelefone, doDia] = await Promise.all([
-        fs.lerDocumento('bloqueiosAgenda', `${barbeiro.uid}_${dia}`, transacao),
-        fs.consultar(
-          'agendamentos',
-          [
-            ['clienteTelefone', validado.telefone],
-            ['status', 'pendente'],
-          ],
-          LIMITE_PENDENTES_POR_TELEFONE,
-          transacao,
-        ),
-        fs.consultar(
-          'agendamentos',
-          [
-            ['dia', dia],
-            ['barbeiroUid', barbeiro.uid],
-          ],
-          null,
-          transacao,
-        ),
-      ]);
-      marcar('leiturasTransacaoMs');
-      if (pendentesDoTelefone.length >= LIMITE_PENDENTES_POR_TELEFONE) {
-        throw new ErroHttp(
-          429,
-          'Você já tem solicitações aguardando confirmação. ' +
-            'Aguarde o retorno da barbearia antes de pedir outro horário.',
-        );
-      }
-      const conflito = ocupadosDe(doDia).some((o) =>
-        sobrepoe(inicio, servico.duracaoMinutos, o.inicio, o.duracao),
+    if (tentativa > 0) {
+      [trava, pendentesDoTelefone, doDia] = await lerTravaEPendencias();
+      marcar('releiturasMs');
+    }
+    if (pendentesDoTelefone.length >= LIMITE_PENDENTES_POR_TELEFONE) {
+      throw new ErroHttp(
+        429,
+        'Você já tem solicitações aguardando confirmação. ' +
+          'Aguarde o retorno da barbearia antes de pedir outro horário.',
       );
-      if (conflito) {
-        throw new ErroHttp(
-          409,
-          'Este horário acabou de ser reservado. Escolha outro horário.',
-        );
-      }
+    }
+    const conflito = ocupadosDe(doDia).some((o) =>
+      sobrepoe(inicio, servico.duracaoMinutos, o.inicio, o.duracao),
+    );
+    if (conflito) {
+      throw new ErroHttp(
+        409,
+        'Este horário acabou de ser reservado. Escolha outro horário.',
+      );
+    }
 
-      const id = gerarId();
-      const writes = [
-        {
-          update: {
-            name: fs.nomeDocumento('agendamentos', id),
-            fields: codificarCampos(dados),
-          },
-          currentDocument: { exists: false },
-          updateTransforms: [
-            { fieldPath: 'criadoEm', setToServerValue: 'REQUEST_TIME' },
-            // Marca o aviso inicial: o primeiro lembrete sai 30 min depois.
-            { fieldPath: 'ultimoLembreteEm', setToServerValue: 'REQUEST_TIME' },
-          ],
+    const id = gerarId();
+    const writes = [
+      {
+        update: {
+          name: fs.nomeDocumento('agendamentos', id),
+          fields: codificarCampos(dados),
         },
-        {
-          update: {
-            name: fs.nomeDocumento('bloqueiosAgenda', `${barbeiro.uid}_${dia}`),
-            fields: codificarCampos({
-              barbeiroUid: barbeiro.uid,
-              dia,
-              ultimoAgendamentoId: id,
-            }),
-          },
-          updateMask: {
-            fieldPaths: ['barbeiroUid', 'dia', 'ultimoAgendamentoId', 'atualizadoEm'],
-          },
-          currentDocument: trava
-            ? { updateTime: trava.updateTime }
-            : { exists: false },
-          updateTransforms: [
-            { fieldPath: 'atualizadoEm', setToServerValue: 'REQUEST_TIME' },
-          ],
+        currentDocument: { exists: false },
+        updateTransforms: [
+          { fieldPath: 'criadoEm', setToServerValue: 'REQUEST_TIME' },
+          // Marca o aviso inicial: o primeiro lembrete sai 30 min depois.
+          { fieldPath: 'ultimoLembreteEm', setToServerValue: 'REQUEST_TIME' },
+        ],
+      },
+      {
+        update: {
+          name: fs.nomeDocumento('bloqueiosAgenda', `${barbeiro.uid}_${dia}`),
+          fields: codificarCampos({
+            barbeiroUid: barbeiro.uid,
+            dia,
+            ultimoAgendamentoId: id,
+          }),
         },
-      ];
-      const status = await fs.confirmar(transacao, writes);
-      marcar('commitMs');
-      if (status === 200) {
-        novoId = id;
-      } else if (status === 409 || status === 400) {
-        // Conflito de transação: outra solicitação gravou primeiro.
-        // Nova tentativa revalida limite e conflito do zero.
-        continue;
-      } else {
-        throw new Error(`Firestore commit HTTP ${status}.`);
-      }
-    } catch (e) {
-      await fs.desfazer(transacao);
-      throw e;
+        updateMask: {
+          fieldPaths: ['barbeiroUid', 'dia', 'ultimoAgendamentoId', 'atualizadoEm'],
+        },
+        currentDocument: trava
+          ? { updateTime: trava.updateTime }
+          : { exists: false },
+        updateTransforms: [
+          { fieldPath: 'atualizadoEm', setToServerValue: 'REQUEST_TIME' },
+        ],
+      },
+    ];
+    const status = await fs.confirmarLote(writes);
+    marcar('commitMs');
+    if (status === 200) {
+      novoId = id;
+    } else if (status === 409 || status === 400) {
+      continue; // outra solicitação gravou primeiro: relê e revalida
+    } else {
+      throw new Error(`Firestore commit HTTP ${status}.`);
     }
   }
   if (!novoId) {
