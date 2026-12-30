@@ -37,6 +37,20 @@ class Cliente {
     return r;
   }
 
+  /// Só dígitos, sem o código do Brasil (+55 / 0055) quando presente.
+  /// Usado para comparar telefones e evitar cadastro duplicado.
+  static String normalizarTelefone(String telefone) {
+    var digitos = telefone.replaceAll(RegExp(r'\D'), '');
+    if (digitos.startsWith('0055') &&
+        (digitos.length == 14 || digitos.length == 15)) {
+      digitos = digitos.substring(4);
+    } else if (digitos.startsWith('55') &&
+        (digitos.length == 12 || digitos.length == 13)) {
+      digitos = digitos.substring(2);
+    }
+    return digitos;
+  }
+
   String get telefoneFormatado {
     final t = telefone;
     if (t.length == 11) {

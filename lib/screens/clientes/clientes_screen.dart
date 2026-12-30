@@ -4,6 +4,7 @@ import '../../config/tema.dart';
 import '../../models/cliente.dart';
 import '../../repositories/cliente_repository.dart';
 import '../../services/perfil_service.dart';
+import 'importar_contatos_screen.dart';
 
 class ClientesScreen extends StatefulWidget {
   const ClientesScreen({super.key});
@@ -54,6 +55,26 @@ class _ClientesScreenState extends State<ClientesScreen> {
     }
   }
 
+  Future<void> _importarContatos() async {
+    final importados = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ImportarContatosScreen(repo: _repo),
+      ),
+    );
+    if (importados != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            importados == 1
+                ? '1 cliente importado!'
+                : '$importados clientes importados!',
+          ),
+        ),
+      );
+    }
+  }
+
   bool _combina(Cliente c) {
     if (_termo.isEmpty) return true;
     final q = Cliente.normalizar(_termo);
@@ -68,6 +89,26 @@ class _ClientesScreenState extends State<ClientesScreen> {
       appBar: AppBar(title: const Text('CLIENTES')),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: OutlinedButton.icon(
+              onPressed: _importarContatos,
+              icon: const Icon(Icons.contacts),
+              label: const Text(
+                'Importar contatos do telefone',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: dourado,
+                backgroundColor: const Color(0xFF211B10),
+                side: const BorderSide(color: dourado, width: 1.5),
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
