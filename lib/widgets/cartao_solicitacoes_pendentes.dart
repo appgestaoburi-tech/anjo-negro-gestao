@@ -6,7 +6,8 @@ import '../repositories/agendamento_repository.dart';
 import '../screens/agenda/solicitacoes_pendentes_screen.dart';
 
 /// Lembrete dentro do app: contador em tempo real das solicitações da
-/// landing page aguardando aprovação.
+/// landing page aguardando aprovação. Administrador conta todas; o
+/// barbeiro conta só as da própria agenda.
 class CartaoSolicitacoesPendentes extends StatefulWidget {
   final PerfilUsuario perfil;
 
@@ -20,7 +21,7 @@ class CartaoSolicitacoesPendentes extends StatefulWidget {
 class _CartaoSolicitacoesPendentesState
     extends State<CartaoSolicitacoesPendentes> {
   late final Stream<List<Agendamento>> _stream =
-      AgendamentoRepository().observarPendentes();
+      AgendamentoRepository().observarPendentes(widget.perfil);
 
   @override
   Widget build(BuildContext context) {

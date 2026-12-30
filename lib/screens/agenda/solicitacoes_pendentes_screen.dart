@@ -9,6 +9,7 @@ import '../../utils/whatsapp.dart';
 
 /// Solicitações feitas pela landing page aguardando aprovação.
 /// O horário de cada uma fica reservado até aprovar ou recusar.
+/// Administrador vê e decide todas; o barbeiro, só as da própria agenda.
 class SolicitacoesPendentesScreen extends StatefulWidget {
   final PerfilUsuario perfil;
 
@@ -22,7 +23,8 @@ class SolicitacoesPendentesScreen extends StatefulWidget {
 class _SolicitacoesPendentesScreenState
     extends State<SolicitacoesPendentesScreen> {
   final _repo = AgendamentoRepository();
-  late final Stream<List<Agendamento>> _stream = _repo.observarPendentes();
+  late final Stream<List<Agendamento>> _stream =
+      _repo.observarPendentes(widget.perfil);
   final Set<String> _decidindo = {};
 
   void _aviso(String texto) {

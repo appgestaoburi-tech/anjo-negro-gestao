@@ -5,6 +5,7 @@ import '../models/perfil_usuario.dart';
 import '../widgets/aniversariantes_card.dart';
 import '../widgets/cards_painel.dart';
 import '../widgets/cartao_agenda.dart';
+import '../widgets/cartao_solicitacoes_pendentes.dart';
 import '../widgets/indicador_comandas_abertas.dart';
 import '../widgets/indicador_entradas_dia.dart';
 import '../widgets/indicadores_dia.dart';
@@ -81,6 +82,8 @@ class PainelBarbeiroScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
+              CartaoSolicitacoesPendentes(perfil: perfil),
+              const SizedBox(height: 10),
               const AniversariantesCard(),
               const SizedBox(height: 10),
               CartaoAgenda(perfil: perfil),
