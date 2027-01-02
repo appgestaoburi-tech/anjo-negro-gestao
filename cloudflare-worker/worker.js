@@ -96,8 +96,16 @@ const CONFIGURACAO_PADRAO = {
   intervaloAlmocoInicio: null,
   intervaloAlmocoFim: null,
   fusoHorario: 'America/Sao_Paulo',
-  // Datas em que a barbearia não abre (feriados), AAAA-MM-DD.
-  datasFechadas: ['2026-12-25', '2027-01-01'],
+  // Datas em que a barbearia não abre (feriados e recesso de início
+  // de ano: fechada de 02 a 05/01/2027, retorno dia 06/01), AAAA-MM-DD.
+  datasFechadas: [
+    '2026-12-25',
+    '2027-01-01',
+    '2027-01-02',
+    '2027-01-03',
+    '2027-01-04',
+    '2027-01-05',
+  ],
   // Horário reduzido em data específica (véspera de feriado).
   horariosPorData: {
     '2026-12-31': { abertura: '09:00', fechamento: '18:00' },
@@ -136,9 +144,16 @@ function normalizarConfiguracao(dados) {
     intervaloAlmocoInicio: almocoInicio || null,
     intervaloAlmocoFim: almocoFim || null,
     fusoHorario: textoValido(d.fusoHorario, CONFIGURACAO_PADRAO.fusoHorario),
-    datasFechadas: Array.isArray(d.datasFechadas)
-      ? d.datasFechadas.filter((x) => typeof x === 'string')
-      : [...CONFIGURACAO_PADRAO.datasFechadas],
+    // União: as datas fechadas padrão (feriados/recesso) valem sempre,
+    // mesmo se o documento do Firestore trouxer uma lista própria.
+    datasFechadas: [
+      ...new Set([
+        ...CONFIGURACAO_PADRAO.datasFechadas,
+        ...(Array.isArray(d.datasFechadas)
+          ? d.datasFechadas.filter((x) => typeof x === 'string')
+          : []),
+      ]),
+    ],
     horariosPorData:
       d.horariosPorData && typeof d.horariosPorData === 'object'
         ? d.horariosPorData
@@ -159,7 +174,7 @@ function expedienteDoDia(dia, config) {
   if ((config.datasFechadas || []).includes(dia)) {
     return {
       aberto: false,
-      motivo: 'A barbearia não abre neste dia (feriado). Escolha outro dia.',
+      motivo: 'A barbearia não abre neste dia. Escolha outro dia.',
     };
   }
   const porData = (config.horariosPorData || {})[dia];

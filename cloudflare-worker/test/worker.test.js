@@ -51,17 +51,36 @@ test('horários especiais: domingo de dezembro, feriados e 31/12 até 18h', () =
     validarDiaHora({ dia: '2026-12-20', hora: '09:30', duracaoMinutos: 30, config, agora }),
     'Horário fora do expediente da barbearia.',
   );
-  // Feriados fechados.
-  for (const dia of ['2026-12-25', '2027-01-01']) {
+  // Feriados e recesso de início de ano fechados (retorno dia 06/01).
+  for (const dia of [
+    '2026-12-25',
+    '2027-01-01',
+    '2027-01-02',
+    '2027-01-03',
+    '2027-01-04',
+    '2027-01-05',
+  ]) {
     assert.deepEqual(
       horariosLivres({ dia, duracaoMinutos: 30, ocupados: [], config, agora }),
       [],
     );
     assert.match(
       validarDiaHora({ dia, hora: '10:00', duracaoMinutos: 30, config, agora }),
-      /feriado/,
+      /não abre neste dia/,
     );
   }
+  const retorno = horariosLivres({
+    dia: '2027-01-06', duracaoMinutos: 30, ocupados: [], config, agora,
+  });
+  assert.equal(retorno[0], '09:00');
+  assert.equal(retorno[retorno.length - 1], '19:30');
+  const configBanco = normalizarConfiguracao({ datasFechadas: ['2027-01-01'] });
+  assert.deepEqual(
+    horariosLivres({
+      dia: '2027-01-04', duracaoMinutos: 30, ocupados: [], config: configBanco, agora,
+    }),
+    [],
+  );
   // 31/12/2026 até às 18:00 (60 min -> último início 17:00).
   const virada = horariosLivres({
     dia: '2026-12-31', duracaoMinutos: 60, ocupados: [], config, agora,
@@ -100,7 +119,7 @@ test('disponibilidade respeita duração e ocupados', () => {
 test('validação de dia/hora e de nome/telefone', () => {
   const base = { hora: '10:00', duracaoMinutos: 30, config, agora };
   assert.match(validarDiaHora({ ...base, dia: '2026-12-12' }), /já passou/);
-  assert.match(validarDiaHora({ ...base, dia: '2027-01-03' }), /não funciona/);
+  assert.match(validarDiaHora({ ...base, dia: '2027-01-10' }), /não funciona/); // domingo comum
   assert.equal(validarDiaHora({ ...base, dia: '2026-12-15' }), null);
   assert.deepEqual(validarNomeTelefone('  João   Silva ', '+55 (11) 98765-4321'), {
     nome: 'João Silva',
