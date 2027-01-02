@@ -120,7 +120,7 @@
     if ((agenda.datasFechadas || []).includes(estado.dia)) {
       return {
         horarios: [],
-        aviso: 'A barbearia não abre neste dia (feriado). Escolha outro dia.',
+        aviso: 'A barbearia não abre neste dia. Escolha outro dia.',
       };
     }
     const especial =

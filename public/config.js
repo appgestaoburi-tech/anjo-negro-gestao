@@ -25,8 +25,17 @@ window.ANJO_NEGRO_CONFIG = {
     horariosEspeciais: [
       { mes: 12, diaSemana: 0, aberturaMinutos: 10 * 60, fechamentoMinutos: 15 * 60 },
     ],
-    // Datas em que a barbearia não abre (feriados), no formato AAAA-MM-DD.
-    datasFechadas: ['2026-12-25', '2027-01-01'],
+    // Datas em que a barbearia não abre (feriados e recesso de
+    // início de ano: fechada de 02 a 05/01/2027, retorno dia 06/01),
+    // no formato AAAA-MM-DD.
+    datasFechadas: [
+      '2026-12-25',
+      '2027-01-01',
+      '2027-01-02',
+      '2027-01-03',
+      '2027-01-04',
+      '2027-01-05',
+    ],
     // Horário reduzido em uma data específica (ex.: véspera de feriado).
     horariosPorData: [
       { data: '2026-12-31', aberturaMinutos: 9 * 60, fechamentoMinutos: 18 * 60 },
